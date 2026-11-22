@@ -257,6 +257,7 @@ instant hour 2026 5 20 -1 0 0 0 0
 instant day 2026 5 20 0 0 0 0 -841
 instant year 2026 5 20 0 0 0 0 841
 holds within 1 1 2 2 4 4 5 5
+cql precedes 1 1 2 2 4 4 5 5
 holds before 1 1 2 2 4 4 5 1000000000000000001
 classification 1 2 3
 classification 1 2 3 x

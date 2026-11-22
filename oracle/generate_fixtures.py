@@ -534,6 +534,7 @@ def questions_and_answers():
 
     # Questions that the oracle refuses.
     ask("holds within 1 1 2 2 4 4 5 5", "error: not a relation: within")
+    ask("cql precedes 1 1 2 2 4 4 5 5", "error: not an operator: precedes")
     ask(
         f"holds before 1 1 2 2 4 4 5 {MAX + 1}",
         f"error: not a chronon: {MAX + 1}",

@@ -143,10 +143,11 @@ let precisions =
 let modes = [ "must_match", Index.MustMatch; "may_match", Index.MayMatch ]
 let bounds = [ "closed", Interval.Closed; "open", Interval.Open ]
 
+(* [kind] comes with its article, because "a" does not fit every kind. *)
 let named kind names word =
   match List.assoc_opt word names with
   | Some value -> value
-  | None -> refuse ("not a " ^ kind ^ ": " ^ word)
+  | None -> refuse ("not " ^ kind ^ ": " ^ word)
 ;;
 
 let relation_text r = fst (List.find (fun (_, value) -> value = r) relations)
@@ -185,12 +186,12 @@ let answer words =
   | [ "holds"; r; a1; a2; a3; a4; b1; b2; b3; b4 ] ->
     kleene_text
       (Allen.holds
-         (named "relation" relations r)
+         (named "a relation" relations r)
          (interval a1 a2 a3 a4)
          (interval b1 b2 b3 b4))
   | [ "cql"; o; a1; a2; a3; a4; b1; b2; b3; b4 ] ->
     kleene_text
-      ((named "operator" operators o) (interval a1 a2 a3 a4) (interval b1 b2 b3 b4))
+      ((named "an operator" operators o) (interval a1 a2 a3 a4) (interval b1 b2 b3 b4))
   | [ "classification"; a; b; c; d ] ->
     relation_text (Allen.classification (chronon a) (chronon b) (chronon c) (chronon d))
   | [ "union"; a1; a2; a3; a4; a5; a6; a7; a8; b1; b2; b3; b4; b5; b6; b7; b8 ] ->
@@ -201,24 +202,24 @@ let answer words =
   | [ "consistent"; m; r; k1; k2; k3; k4; k5; k6; k7; k8; q1; q2; q3; q4 ] ->
     bool_text
       (Index.is_consistent
-         (named "mode" modes m)
-         (named "relation" relations r)
+         (named "a mode" modes m)
+         (named "a relation" relations r)
          (Index.Coq_introduction (interval k1 k2 k3 k4, interval k5 k6 k7 k8))
          (interval q1 q2 q3 q4))
   | [ "interval"; b1; e1; l1; e2; l2; b2 ] ->
     (match
        Interval.make
-         (named "bound" bounds b1)
+         (named "a bound" bounds b1)
          (instant e1 l1)
          (instant e2 l2)
-         (named "bound" bounds b2)
+         (named "a bound" bounds b2)
      with
      | Some x -> interval_text x
      | None -> "none")
   | [ "instant"; p; year; month; day; hour; minute; second; microsecond; offset ] ->
     (match
        partial_date_time
-         (named "precision" precisions p)
+         (named "a precision" precisions p)
          (number year)
          (number month)
          (number day)

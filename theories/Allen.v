@@ -7,6 +7,9 @@ From JW Require Import Data.Base.Bool.
 From JW Require Import Data.Base.Comparison.
 From JW Require Import Data.Base.Kleene3.
 From JW Require Import Data.Comparable.
+From JW Require Import Data.Number.Binary.Bin.
+From JW Require Import Data.Number.Binary.Bin0.
+From JW Require Import Data.Option.
 From JW Require Import Tactics.Equation.
 From JW Require Import Tactics.Modus.
 From KAllen Require Import Chronon.
@@ -238,8 +241,8 @@ End falsity. (* before.falsity *)
 Theorem determinate
   : forall (a : Chronon) (b : Chronon) (c : Chronon) (d : Chronon) .
       before
-        (Interval.introduction (Instant.determinate a) (Instant.determinate b))
-        (Interval.introduction (Instant.determinate c) (Instant.determinate d))
+        (Interval.determinate a b)
+        (Interval.determinate c d)
       = Kleene3.from_bool
           (Comparable.lt Chronon.compare (Chronon.saturating_successor b) c).
 Proof.
@@ -408,8 +411,8 @@ End falsity. (* meets.falsity *)
 Theorem determinate
   : forall (a : Chronon) (b : Chronon) (c : Chronon) (d : Chronon) .
       meets
-        (Interval.introduction (Instant.determinate a) (Instant.determinate b))
-        (Interval.introduction (Instant.determinate c) (Instant.determinate d))
+        (Interval.determinate a b)
+        (Interval.determinate c d)
       = Kleene3.from_bool
           (Comparable.lt Chronon.compare b c
            && Comparable.le Chronon.compare c (Chronon.saturating_successor b))%bool.
@@ -599,8 +602,8 @@ End falsity. (* overlaps.falsity *)
 Theorem determinate
   : forall (a : Chronon) (b : Chronon) (c : Chronon) (d : Chronon) .
       overlaps
-        (Interval.introduction (Instant.determinate a) (Instant.determinate b))
-        (Interval.introduction (Instant.determinate c) (Instant.determinate d))
+        (Interval.determinate a b)
+        (Interval.determinate c d)
       = Kleene3.from_bool
           ((Comparable.lt Chronon.compare a c && Comparable.le Chronon.compare c b)
            && Comparable.lt Chronon.compare b d)%bool.
@@ -758,8 +761,8 @@ End falsity. (* starts.falsity *)
 Theorem determinate
   : forall (a : Chronon) (b : Chronon) (c : Chronon) (d : Chronon) .
       starts
-        (Interval.introduction (Instant.determinate a) (Instant.determinate b))
-        (Interval.introduction (Instant.determinate c) (Instant.determinate d))
+        (Interval.determinate a b)
+        (Interval.determinate c d)
       = Kleene3.from_bool
           (Comparable.eq Chronon.compare a c && Comparable.lt Chronon.compare b d)%bool.
 Proof.
@@ -910,8 +913,8 @@ End falsity. (* during.falsity *)
 Theorem determinate
   : forall (a : Chronon) (b : Chronon) (c : Chronon) (d : Chronon) .
       during
-        (Interval.introduction (Instant.determinate a) (Instant.determinate b))
-        (Interval.introduction (Instant.determinate c) (Instant.determinate d))
+        (Interval.determinate a b)
+        (Interval.determinate c d)
       = Kleene3.from_bool
           (Comparable.lt Chronon.compare c a && Comparable.lt Chronon.compare b d)%bool.
 Proof.
@@ -1062,8 +1065,8 @@ End falsity. (* finishes.falsity *)
 Theorem determinate
   : forall (a : Chronon) (b : Chronon) (c : Chronon) (d : Chronon) .
       finishes
-        (Interval.introduction (Instant.determinate a) (Instant.determinate b))
-        (Interval.introduction (Instant.determinate c) (Instant.determinate d))
+        (Interval.determinate a b)
+        (Interval.determinate c d)
       = Kleene3.from_bool
           (Comparable.lt Chronon.compare c a && Comparable.eq Chronon.compare b d)%bool.
 Proof.
@@ -1214,8 +1217,8 @@ End falsity. (* equals.falsity *)
 Theorem determinate
   : forall (a : Chronon) (b : Chronon) (c : Chronon) (d : Chronon) .
       equals
-        (Interval.introduction (Instant.determinate a) (Instant.determinate b))
-        (Interval.introduction (Instant.determinate c) (Instant.determinate d))
+        (Interval.determinate a b)
+        (Interval.determinate c d)
       = Kleene3.from_bool
           (Comparable.eq Chronon.compare a c && Comparable.eq Chronon.compare b d)%bool.
 Proof.
@@ -1230,6 +1233,851 @@ Proof.
   ipso (Identity.reflexivity _).
 Qed.
 
+(* Symmetry. The relation is its own converse: the answer does not depend on
+ * the order of the two intervals.
+ *)
+(* equals.symmetry *)
+Theorem symmetry : forall (x : Interval) (y : Interval) . equals x y = equals y x.
+Proof.
+  intros x y.
+  lemma direct
+    : Kleene3.and
+        (Instant.eq (Interval.lower_end x) (Interval.lower_end y))
+        (Instant.eq (Interval.upper_end x) (Interval.upper_end y))
+      = Kleene3.and
+          (Instant.eq (Interval.lower_end y) (Interval.lower_end x))
+          (Instant.eq (Interval.upper_end y) (Interval.upper_end x)).
+  {
+    leibniz (Instant.eq.symmetry (Interval.lower_end &x) (Interval.lower_end &y)) in |- *.
+    leibniz (Instant.eq.symmetry (Interval.upper_end &x) (Interval.upper_end &y)) in |- *.
+    quod idem est.
+  }
+  ipso &direct.
+Qed.
+
 End equals. (* equals *)
+
+(* The 13 relations as values, so that a law can speak of all of them and a
+ * relation can be the answer of a function.
+ *)
+Module Relation. (* Relation *)
+
+Local Open Scope jw_bin0_scope.
+Local Open Scope jw_bin_decimal_scope.
+
+(* The seven relations, then their converses in the same order; [Equals] is
+ * its own converse.
+ *)
+Inductive T : Type :=
+  | Before       : T
+  | Meets        : T
+  | Overlaps     : T
+  | Starts       : T
+  | During       : T
+  | Finishes     : T
+  | Equals       : T
+  | After        : T
+  | MetBy        : T
+  | OverlappedBy : T
+  | StartedBy    : T
+  | Contains     : T
+  | FinishedBy   : T.
+
+(* The relation that holds from the second interval to the first. *)
+(* [Relation -> Relation] *)
+Definition converse := fun (r : T) .
+  match r with
+  | Before       => After
+  | Meets        => MetBy
+  | Overlaps     => OverlappedBy
+  | Starts       => StartedBy
+  | During       => Contains
+  | Finishes     => FinishedBy
+  | Equals       => Equals
+  | After        => Before
+  | MetBy        => Meets
+  | OverlappedBy => Overlaps
+  | StartedBy    => Starts
+  | Contains     => During
+  | FinishedBy   => Finishes
+  end.
+
+(* The place of a relation in the order of the ctors, [Before] being 0. *)
+(* [Relation -> Bin0] *)
+Definition to_b0 := fun (r : T) .
+  match r with
+  | Before       => Bin0.Zero
+  | Meets        => Bin0.Positive 1
+  | Overlaps     => Bin0.Positive 2
+  | Starts       => Bin0.Positive 3
+  | During       => Bin0.Positive 4
+  | Finishes     => Bin0.Positive 5
+  | Equals       => Bin0.Positive 6
+  | After        => Bin0.Positive 7
+  | MetBy        => Bin0.Positive 8
+  | OverlappedBy => Bin0.Positive 9
+  | StartedBy    => Bin0.Positive 10
+  | Contains     => Bin0.Positive 11
+  | FinishedBy   => Bin0.Positive 12
+  end.
+
+(* [Bin0 -> Option Relation] *)
+Definition from_b0 := fun (n : Bin0) .
+  match n with
+  | Bin0.Zero        => Some Before
+  | Bin0.Positive 1  => Some Meets
+  | Bin0.Positive 2  => Some Overlaps
+  | Bin0.Positive 3  => Some Starts
+  | Bin0.Positive 4  => Some During
+  | Bin0.Positive 5  => Some Finishes
+  | Bin0.Positive 6  => Some Equals
+  | Bin0.Positive 7  => Some After
+  | Bin0.Positive 8  => Some MetBy
+  | Bin0.Positive 9  => Some OverlappedBy
+  | Bin0.Positive 10 => Some StartedBy
+  | Bin0.Positive 11 => Some Contains
+  | Bin0.Positive 12 => Some FinishedBy
+  | _                => None
+  end.
+
+(* Two relations are the same when their places are. *)
+(* [Relation -> Relation -> Bool] *)
+Definition is_equal := fun (r1 : T) (r2 : T) .
+  Comparable.eq Bin0.compare (to_b0 r1) (to_b0 r2).
+
+Module converse. (* converse *)
+
+(* converse.involution *)
+Theorem involution : forall (r : T) . converse (converse r) = r.
+Proof.
+  intro r.
+  match &r with | | | | | | | | | | | | | end; ipso (Identity.reflexivity _).
+Qed.
+
+End converse. (* converse *)
+
+Module conversion. (* conversion *)
+
+(* conversion.retraction *)
+Theorem retraction : forall (r : T) . from_b0 (to_b0 r) = Some r.
+Proof.
+  intro r.
+  match &r with | | | | | | | | | | | | | end; ipso (Identity.reflexivity _).
+Qed.
+
+(* A place names one relation: [from_b0] gives it back. *)
+(* conversion.injectivity *)
+Theorem injectivity
+  : forall {r1 : T} {r2 : T} . to_b0 r1 = to_b0 r2 -> r1 = r2.
+Proof.
+  intros r1 r2 e.
+  let proof f := congru from_b0, &e.
+  leibniz (retraction &r1), (retraction &r2) in &f.
+  ipso (Option.some.injectivity &f).
+Qed.
+
+End conversion. (* conversion *)
+
+Module equality. (* equality *)
+
+(* equality.reflection *)
+Theorem reflection
+  : forall (r1 : T) (r2 : T) . is_equal r1 r2 = true <-> r1 = r2.
+Proof.
+  intros r1 r2.
+  simpl is_equal in |- *.
+  divide et impera.
+  - intro h.
+    let proof e :=
+      modus aequans
+        (Comparable.comparison.equality.reflection (to_b0 &r1) (to_b0 &r2)),
+        &h.
+    ipso (conversion.injectivity &e).
+  - intro e.
+    leibniz &e in |- *.
+    ipso
+      (modus aequans
+        (Comparable.comparison.equality.reflection (to_b0 &r2) (to_b0 &r2)),
+        (refl (to_b0 &r2))).
+Qed.
+
+End equality. (* equality *)
+
+End Relation. (* Relation *)
+
+Abbreviation Relation := Relation.T.
+
+(* Whether the relation that [r] names holds from [x] to [y]. *)
+(* [Relation -> Interval -> Interval -> Kleene3] *)
+Definition holds := fun (r : Relation) (x : Interval) (y : Interval) .
+  match r with
+  | Relation.Before       => before x y
+  | Relation.Meets        => meets x y
+  | Relation.Overlaps     => overlaps x y
+  | Relation.Starts       => starts x y
+  | Relation.During       => during x y
+  | Relation.Finishes     => finishes x y
+  | Relation.Equals       => equals x y
+  | Relation.After        => after x y
+  | Relation.MetBy        => met_by x y
+  | Relation.OverlappedBy => overlapped_by x y
+  | Relation.StartedBy    => started_by x y
+  | Relation.Contains     => contains x y
+  | Relation.FinishedBy   => finished_by x y
+  end.
+
+(* Between [a, b] and [c, d] every relation is decided by six comparisons:
+ * [a] with [c], [b] with [d], [b] with [c], [d] with [a], the step of [b]
+ * with [c], and the step of [d] with [a]. The functions below work on the
+ * six outcomes, in that order, so that a law about all 13 relations is a
+ * finite check.
+ *)
+
+(* The tests of [Comparable], on the outcome of a comparison. *)
+(* [Comparison -> Bool] *)
+Definition is_lt := fun (p : Comparison) .
+  match p with
+  | Comparison.Lt => true
+  | Comparison.Eq => false
+  | Comparison.Gt => false
+  end.
+
+(* [Comparison -> Bool] *)
+Definition is_le := fun (p : Comparison) .
+  match p with
+  | Comparison.Lt => true
+  | Comparison.Eq => true
+  | Comparison.Gt => false
+  end.
+
+(* [Comparison -> Bool] *)
+Definition is_eq := fun (p : Comparison) .
+  match p with
+  | Comparison.Lt => false
+  | Comparison.Eq => true
+  | Comparison.Gt => false
+  end.
+
+(* Whether [r] holds, from the six outcomes. A comparison in the other
+ * direction is the transposed outcome.
+ *)
+(* [Relation -> Comparison -> Comparison -> Comparison -> Comparison -> Comparison -> Comparison -> Bool] *)
+Definition comparison_test :=
+  fun (r : Relation)
+      (p1 : Comparison) (p2 : Comparison) (p3 : Comparison)
+      (p4 : Comparison) (p5 : Comparison) (p6 : Comparison) .
+  match r with
+  | Relation.Before       => is_lt p5
+  | Relation.Meets        => (is_lt p3 && is_le (Comparison.transpose p5))%bool
+  | Relation.Overlaps     =>
+      ((is_lt p1 && is_le (Comparison.transpose p3)) && is_lt p2)%bool
+  | Relation.Starts       => (is_eq p1 && is_lt p2)%bool
+  | Relation.During       => (is_lt (Comparison.transpose p1) && is_lt p2)%bool
+  | Relation.Finishes     => (is_lt (Comparison.transpose p1) && is_eq p2)%bool
+  | Relation.Equals       => (is_eq p1 && is_eq p2)%bool
+  | Relation.After        => is_lt p6
+  | Relation.MetBy        => (is_lt p4 && is_le (Comparison.transpose p6))%bool
+  | Relation.OverlappedBy =>
+      ((is_lt (Comparison.transpose p1) && is_le (Comparison.transpose p4))
+       && is_lt (Comparison.transpose p2))%bool
+  | Relation.StartedBy    =>
+      (is_eq (Comparison.transpose p1) && is_lt (Comparison.transpose p2))%bool
+  | Relation.Contains     => (is_lt p1 && is_lt (Comparison.transpose p2))%bool
+  | Relation.FinishedBy   => (is_lt p1 && is_eq (Comparison.transpose p2))%bool
+  end.
+
+(* The relation that the six outcomes name. The comparison of the lower ends
+ * and that of the upper ends decide it, except where both say [Lt] or both
+ * say [Gt]: there the intervals may be apart, adjacent or overlapping.
+ *)
+(* [Comparison -> Comparison -> Comparison -> Comparison -> Comparison -> Comparison -> Relation] *)
+Definition comparison_classification :=
+  fun (p1 : Comparison) (p2 : Comparison) (p3 : Comparison)
+      (p4 : Comparison) (p5 : Comparison) (p6 : Comparison) .
+  match p1 with
+  | Comparison.Lt =>
+      match p2 with
+      | Comparison.Lt =>
+          match p3 with
+          | Comparison.Lt =>
+              match p5 with
+              | Comparison.Lt => Relation.Before
+              | Comparison.Eq | Comparison.Gt => Relation.Meets
+              end
+          | Comparison.Eq | Comparison.Gt => Relation.Overlaps
+          end
+      | Comparison.Eq => Relation.FinishedBy
+      | Comparison.Gt => Relation.Contains
+      end
+  | Comparison.Eq =>
+      match p2 with
+      | Comparison.Lt => Relation.Starts
+      | Comparison.Eq => Relation.Equals
+      | Comparison.Gt => Relation.StartedBy
+      end
+  | Comparison.Gt =>
+      match p2 with
+      | Comparison.Lt => Relation.During
+      | Comparison.Eq => Relation.Finishes
+      | Comparison.Gt =>
+          match p4 with
+          | Comparison.Lt =>
+              match p6 with
+              | Comparison.Lt => Relation.After
+              | Comparison.Eq | Comparison.Gt => Relation.MetBy
+              end
+          | Comparison.Eq | Comparison.Gt => Relation.OverlappedBy
+          end
+      end
+  end.
+
+(* Six facts that the outcomes of two intervals with [a <= b] and [c <= d]
+ * always satisfy, each of the form "this is not [Lt], so that is not [Lt]":
+ * [c <= b] gives [c <= step b]; [a <= d] gives [a <= step d]; [c <= a]
+ * gives [c <= b]; [d <= b] gives [c <= b]; [a <= c] gives [a <= d];
+ * [b <= d] gives [a <= d]. They are all that the 13 relations need to
+ * exclude each other.
+ *)
+(* [Comparison -> Comparison -> Comparison -> Comparison -> Comparison -> Comparison -> Bool] *)
+Definition is_possible :=
+  fun (p1 : Comparison) (p2 : Comparison) (p3 : Comparison)
+      (p4 : Comparison) (p5 : Comparison) (p6 : Comparison) .
+  ((((is_lt p3 || Bool.negate (is_lt p5)) && (is_lt p4 || Bool.negate (is_lt p6)))
+    && ((is_lt p1 || Bool.negate (is_lt p3)) && (is_lt p2 || Bool.negate (is_lt p3))))
+   && ((is_lt (Comparison.transpose p1) || Bool.negate (is_lt p4))
+       && (is_lt (Comparison.transpose p2) || Bool.negate (is_lt p4))))%bool.
+
+(* The relation between [a, b] and [c, d]. *)
+(* [Chronon -> Chronon -> Chronon -> Chronon -> Relation] *)
+Definition classification :=
+  fun (a : Chronon) (b : Chronon) (c : Chronon) (d : Chronon) .
+  comparison_classification
+    (Chronon.compare a c)
+    (Chronon.compare b d)
+    (Chronon.compare b c)
+    (Chronon.compare d a)
+    (Chronon.compare (Chronon.saturating_successor b) c)
+    (Chronon.compare (Chronon.saturating_successor d) a).
+
+Module transposition. (* transposition *)
+
+(* A test on two chronons in the other direction is the test on the
+ * transposed outcome.
+ *)
+(* transposition.lt *)
+Theorem lt
+  : forall (m : Chronon) (n : Chronon) .
+      Comparable.lt Chronon.compare n m
+      = is_lt (Comparison.transpose (Chronon.compare m n)).
+Proof.
+  intros m n.
+  lemma direct
+    : is_lt (Chronon.compare n m) = is_lt (Comparison.transpose (Chronon.compare m n)).
+  {
+    leibniz (Chronon.comparison.antisymmetry &n &m) in |- *.
+    quod idem est.
+  }
+  ipso &direct.
+Qed.
+
+(* transposition.le *)
+Theorem le
+  : forall (m : Chronon) (n : Chronon) .
+      Comparable.le Chronon.compare n m
+      = is_le (Comparison.transpose (Chronon.compare m n)).
+Proof.
+  intros m n.
+  lemma direct
+    : is_le (Chronon.compare n m) = is_le (Comparison.transpose (Chronon.compare m n)).
+  {
+    leibniz (Chronon.comparison.antisymmetry &n &m) in |- *.
+    quod idem est.
+  }
+  ipso &direct.
+Qed.
+
+(* transposition.eq *)
+Theorem eq
+  : forall (m : Chronon) (n : Chronon) .
+      Comparable.eq Chronon.compare n m
+      = is_eq (Comparison.transpose (Chronon.compare m n)).
+Proof.
+  intros m n.
+  lemma direct
+    : is_eq (Chronon.compare n m) = is_eq (Comparison.transpose (Chronon.compare m n)).
+  {
+    leibniz (Chronon.comparison.antisymmetry &n &m) in |- *.
+    quod idem est.
+  }
+  ipso &direct.
+Qed.
+
+End transposition. (* transposition *)
+
+Module comparison. (* comparison *)
+
+(* Among possible outcomes, a relation holds exactly when it is the one they
+ * name. The statement is one Boolean equation, so each of the 729
+ * combinations of outcomes, for each of the 13 relations, is settled by
+ * computation.
+ *)
+(* comparison.agreement *)
+Theorem agreement
+  : forall (r : Relation)
+           (p1 : Comparison) (p2 : Comparison) (p3 : Comparison)
+           (p4 : Comparison) (p5 : Comparison) (p6 : Comparison) .
+      (is_possible p1 p2 p3 p4 p5 p6
+       && (comparison_test r p1 p2 p3 p4 p5 p6
+           ^^ Relation.is_equal r (comparison_classification p1 p2 p3 p4 p5 p6)))%bool
+      = false.
+Proof.
+  intros r p1 p2 p3 p4 p5 p6.
+  match &r with | | | | | | | | | | | | | end;
+    match &p1 with | | | end;
+    match &p2 with | | | end;
+    match &p3 with | | | end;
+    match &p4 with | | | end;
+    match &p5 with | | | end;
+    match &p6 with | | | end;
+    ipso (Identity.reflexivity _).
+Qed.
+
+(* The outcomes of two intervals whose ends are in order are possible. *)
+(* comparison.possibility *)
+Theorem possibility
+  : forall (a : Chronon) (b : Chronon) (c : Chronon) (d : Chronon) .
+      a <= b ->
+      c <= d ->
+      is_possible
+        (Chronon.compare a c)
+        (Chronon.compare b d)
+        (Chronon.compare b c)
+        (Chronon.compare d a)
+        (Chronon.compare (Chronon.saturating_successor b) c)
+        (Chronon.compare (Chronon.saturating_successor d) a)
+      = true.
+Proof.
+  intros a b c d ab cd.
+  lemma implication
+    : forall (u : Bool) (v : Bool) .
+        (u = false -> v = false) -> (u || Bool.negate v)%bool = true.
+  {
+    intros u v.
+    match &u with | | end.
+    - intro h.
+      ipso (Identity.reflexivity _).
+    - intro h.
+      leibniz (&h (refl false)) in |- *.
+      ipso (Identity.reflexivity _).
+  }
+  lemma conjunction
+    : forall (u : Bool) (v : Bool) . u = true -> v = true -> (u && v)%bool = true.
+  {
+    intros u v e1 e2.
+    leibniz &e1, &e2 in |- *.
+    ipso (Identity.reflexivity _).
+  }
+  lemma g1
+    : Comparable.lt Chronon.compare b c = false ->
+      Comparable.lt Chronon.compare (Chronon.saturating_successor b) c = false.
+  {
+    intro h.
+    let proof o := modus aequans (Comparable.order.strict.refutation &b &c), &h.
+    ipso
+      (modus aequans
+        (Comparable.order.strict.refutation (Chronon.saturating_successor &b) &c),
+        (Comparable.order.transitivity
+          _ _ _
+          &o
+          (Chronon.succession.saturating.extensivity &b))).
+  }
+  lemma g2
+    : Comparable.lt Chronon.compare d a = false ->
+      Comparable.lt Chronon.compare (Chronon.saturating_successor d) a = false.
+  {
+    intro h.
+    let proof o := modus aequans (Comparable.order.strict.refutation &d &a), &h.
+    ipso
+      (modus aequans
+        (Comparable.order.strict.refutation (Chronon.saturating_successor &d) &a),
+        (Comparable.order.transitivity
+          _ _ _
+          &o
+          (Chronon.succession.saturating.extensivity &d))).
+  }
+  lemma g3
+    : Comparable.lt Chronon.compare a c = false ->
+      Comparable.lt Chronon.compare b c = false.
+  {
+    intro h.
+    let proof o := modus aequans (Comparable.order.strict.refutation &a &c), &h.
+    ipso
+      (modus aequans
+        (Comparable.order.strict.refutation &b &c),
+        (Comparable.order.transitivity _ _ _ &o &ab)).
+  }
+  lemma g4
+    : Comparable.lt Chronon.compare b d = false ->
+      Comparable.lt Chronon.compare b c = false.
+  {
+    intro h.
+    let proof o := modus aequans (Comparable.order.strict.refutation &b &d), &h.
+    ipso
+      (modus aequans
+        (Comparable.order.strict.refutation &b &c),
+        (Comparable.order.transitivity _ _ _ &cd &o)).
+  }
+  lemma g5
+    : is_lt (Comparison.transpose (Chronon.compare a c)) = false ->
+      Comparable.lt Chronon.compare d a = false.
+  {
+    intro h.
+    leibniz <- (transposition.lt &a &c) in &h.
+    let proof o := modus aequans (Comparable.order.strict.refutation &c &a), &h.
+    ipso
+      (modus aequans
+        (Comparable.order.strict.refutation &d &a),
+        (Comparable.order.transitivity _ _ _ &o &cd)).
+  }
+  lemma g6
+    : is_lt (Comparison.transpose (Chronon.compare b d)) = false ->
+      Comparable.lt Chronon.compare d a = false.
+  {
+    intro h.
+    leibniz <- (transposition.lt &b &d) in &h.
+    let proof o := modus aequans (Comparable.order.strict.refutation &d &b), &h.
+    ipso
+      (modus aequans
+        (Comparable.order.strict.refutation &d &a),
+        (Comparable.order.transitivity _ _ _ &ab &o)).
+  }
+  ipso
+    (&conjunction
+      _ _
+      (&conjunction
+        _ _
+        (&conjunction _ _ (&implication _ _ &g1) (&implication _ _ &g2))
+        (&conjunction _ _ (&implication _ _ &g3) (&implication _ _ &g4)))
+      (&conjunction _ _ (&implication _ _ &g5) (&implication _ _ &g6))).
+Qed.
+
+(* On determinate ends the answer of a relation is its test on the six
+ * outcomes.
+ *)
+(* comparison.evaluation *)
+Theorem evaluation
+  : forall (r : Relation) (a : Chronon) (b : Chronon) (c : Chronon) (d : Chronon) .
+      holds r (Interval.determinate a b) (Interval.determinate c d)
+      = Kleene3.from_bool
+          (comparison_test
+            r
+            (Chronon.compare a c)
+            (Chronon.compare b d)
+            (Chronon.compare b c)
+            (Chronon.compare d a)
+            (Chronon.compare (Chronon.saturating_successor b) c)
+            (Chronon.compare (Chronon.saturating_successor d) a)).
+Proof.
+  intros r a b c d.
+  match &r with | | | | | | | | | | | | | end.
+  - ipso (before.determinate &a &b &c &d).
+  - let proof e := meets.determinate &a &b &c &d.
+    leibniz (transposition.le (Chronon.saturating_successor &b) &c) in &e.
+    ipso &e.
+  - let proof e := overlaps.determinate &a &b &c &d.
+    leibniz (transposition.le &b &c) in &e.
+    ipso &e.
+  - ipso (starts.determinate &a &b &c &d).
+  - let proof e := during.determinate &a &b &c &d.
+    leibniz (transposition.lt &a &c) in &e.
+    ipso &e.
+  - let proof e := finishes.determinate &a &b &c &d.
+    leibniz (transposition.lt &a &c) in &e.
+    ipso &e.
+  - ipso (equals.determinate &a &b &c &d).
+  - ipso (before.determinate &c &d &a &b).
+  - let proof e := meets.determinate &c &d &a &b.
+    leibniz (transposition.le (Chronon.saturating_successor &d) &a) in &e.
+    ipso &e.
+  - let proof e := overlaps.determinate &c &d &a &b.
+    leibniz (transposition.lt &a &c) in &e.
+    leibniz (transposition.le &d &a) in &e.
+    leibniz (transposition.lt &b &d) in &e.
+    ipso &e.
+  - let proof e := starts.determinate &c &d &a &b.
+    leibniz (transposition.eq &a &c) in &e.
+    leibniz (transposition.lt &b &d) in &e.
+    ipso &e.
+  - let proof e := during.determinate &c &d &a &b.
+    leibniz (transposition.lt &b &d) in &e.
+    ipso &e.
+  - let proof e := finishes.determinate &c &d &a &b.
+    leibniz (transposition.eq &b &d) in &e.
+    ipso &e.
+Qed.
+
+End comparison. (* comparison *)
+
+Module classification. (* classification *)
+
+(* The 13 relations are jointly exhaustive and pairwise disjoint on
+ * determinate ends. Between two intervals whose ends are single chronons in
+ * order, a relation holds if and only if it is the one that [classification]
+ * names; hence exactly one of the 13 holds.
+ *)
+(* classification.specification *)
+Theorem specification
+  : forall (r : Relation) (a : Chronon) (b : Chronon) (c : Chronon) (d : Chronon) .
+      a <= b ->
+      c <= d ->
+      (holds r (Interval.determinate a b) (Interval.determinate c d) = Kleene3.true
+        <-> r = classification a b c d).
+Proof.
+  intros r a b c d ab cd.
+  lemma coincidence
+    : forall (u : Bool) (v : Bool) . (u ^^ v)%bool = false -> u = v.
+  {
+    intros u v.
+    match &u with | | end.
+    - match &v with | | end.
+      + intro h.
+        quod idem est.
+      + intro h.
+        lemma absurd : true = false.
+        {
+          ipso &h.
+        }
+        ex &absurd quodlibet.
+    - match &v with | | end.
+      + intro h.
+        lemma absurd : true = false.
+        {
+          ipso &h.
+        }
+        ex &absurd quodlibet.
+      + intro h.
+        quod idem est.
+  }
+  let proof k :=
+    comparison.agreement
+      &r
+      (Chronon.compare &a &c)
+      (Chronon.compare &b &d)
+      (Chronon.compare &b &c)
+      (Chronon.compare &d &a)
+      (Chronon.compare (Chronon.saturating_successor &b) &c)
+      (Chronon.compare (Chronon.saturating_successor &d) &a).
+  leibniz (comparison.possibility &a &b &c &d &ab &cd) in &k.
+  lemma agree
+    : comparison_test
+        r
+        (Chronon.compare a c)
+        (Chronon.compare b d)
+        (Chronon.compare b c)
+        (Chronon.compare d a)
+        (Chronon.compare (Chronon.saturating_successor b) c)
+        (Chronon.compare (Chronon.saturating_successor d) a)
+      = Relation.is_equal r (classification a b c d).
+  {
+    ipso (&coincidence _ _ &k).
+  }
+  let proof evaluated := comparison.evaluation &r &a &b &c &d.
+  divide et impera.
+  - intro t.
+    leibniz &evaluated in &t.
+    let proof tested := modus aequans (Kleene3.conversion.truth.specification _), &t.
+    leibniz &agree in &tested.
+    ipso
+      (modus aequans
+        (Relation.equality.reflection &r (classification &a &b &c &d)),
+        &tested).
+  - intro e.
+    leibniz &evaluated in |- *.
+    let proof same :=
+      modus aequans
+        (Relation.equality.reflection &r (classification &a &b &c &d)),
+        &e.
+    leibniz <- &agree in &same.
+    ipso
+      (modus aequans
+        (Kleene3.conversion.truth.specification
+          (comparison_test
+            &r
+            (Chronon.compare &a &c)
+            (Chronon.compare &b &d)
+            (Chronon.compare &b &c)
+            (Chronon.compare &d &a)
+            (Chronon.compare (Chronon.saturating_successor &b) &c)
+            (Chronon.compare (Chronon.saturating_successor &d) &a))),
+        &same).
+Qed.
+
+End classification. (* classification *)
+
+Module holding. (* holding *)
+
+(* The converse of a relation holds from [x] to [y] exactly as the relation
+ * holds from [y] to [x].
+ *)
+(* holding.converse *)
+Theorem converse
+  : forall (r : Relation) (x : Interval) (y : Interval) .
+      holds (Relation.converse r) x y = holds r y x.
+Proof.
+  intros r x y.
+  match &r with | | | | | | | | | | | | | end.
+  - ipso (Identity.reflexivity _).
+  - ipso (Identity.reflexivity _).
+  - ipso (Identity.reflexivity _).
+  - ipso (Identity.reflexivity _).
+  - ipso (Identity.reflexivity _).
+  - ipso (Identity.reflexivity _).
+  - ipso (equals.symmetry &x &y).
+  - ipso (Identity.reflexivity _).
+  - ipso (Identity.reflexivity _).
+  - ipso (Identity.reflexivity _).
+  - ipso (Identity.reflexivity _).
+  - ipso (Identity.reflexivity _).
+  - ipso (Identity.reflexivity _).
+Qed.
+
+Module truth. (* holding.truth *)
+
+(* Monotonicity of [Kleene3.true] under refinement, for every relation. If a
+ * relation certainly holds, it remains so when each interval is replaced by
+ * a refinement of it. No validity is assumed.
+ *)
+(* holding.truth.narrowing *)
+Theorem narrowing
+  : forall (r : Relation)
+           {x : Interval} {y : Interval} {x' : Interval} {y' : Interval} .
+      Interval.Refines x' x ->
+      Interval.Refines y' y ->
+      holds r x y = Kleene3.true ->
+      holds r x' y' = Kleene3.true.
+Proof.
+  intros r x y x' y' r1 r2.
+  match &r with | | | | | | | | | | | | | end.
+  - intro t.
+    ipso (before.truth.narrowing &r1 &r2 &t).
+  - intro t.
+    ipso (meets.truth.narrowing &r1 &r2 &t).
+  - intro t.
+    ipso (overlaps.truth.narrowing &r1 &r2 &t).
+  - intro t.
+    ipso (starts.truth.narrowing &r1 &r2 &t).
+  - intro t.
+    ipso (during.truth.narrowing &r1 &r2 &t).
+  - intro t.
+    ipso (finishes.truth.narrowing &r1 &r2 &t).
+  - intro t.
+    ipso (equals.truth.narrowing &r1 &r2 &t).
+  - intro t.
+    ipso (before.truth.narrowing &r2 &r1 &t).
+  - intro t.
+    ipso (meets.truth.narrowing &r2 &r1 &t).
+  - intro t.
+    ipso (overlaps.truth.narrowing &r2 &r1 &t).
+  - intro t.
+    ipso (starts.truth.narrowing &r2 &r1 &t).
+  - intro t.
+    ipso (during.truth.narrowing &r2 &r1 &t).
+  - intro t.
+    ipso (finishes.truth.narrowing &r2 &r1 &t).
+Qed.
+
+(* Between two valid intervals at most one relation certainly holds. A world
+ * of each interval refines it, so both relations hold between the two
+ * worlds, where exactly one does.
+ *)
+(* holding.truth.uniqueness *)
+Theorem uniqueness
+  : forall (r1 : Relation) (r2 : Relation) (x : Interval) (y : Interval) .
+      Interval.is_valid x = true ->
+      Interval.is_valid y = true ->
+      holds r1 x y = Kleene3.true ->
+      holds r2 x y = Kleene3.true ->
+      r1 = r2.
+Proof.
+  intros r1 r2 x y v1 v2 t1 t2.
+  match (Interval.validity.ends &x &v1) with | vl1 vu1 end.
+  match (Interval.validity.ends &y &v2) with | vl2 vu2 end.
+  match (modus aequans (Interval.validity.specification &x &vl1 &vu1), &v1) with
+  | a rest1
+  end.
+  match &rest1 with | b w1 end.
+  match (modus aequans (Interval.validity.specification &y &vl2 &vu2), &v2) with
+  | c rest2
+  end.
+  match &rest2 with | d w2 end.
+  let proof n1 := Interval.world.refinement &x &a &b &w1.
+  let proof n2 := Interval.world.refinement &y &c &d &w2.
+  simpl Interval.World in &w1, &w2.
+  match &w1 with | _ ab end.
+  match &w2 with | _ cd end.
+  let proof e1 :=
+    modus aequans
+      (classification.specification &r1 &a &b &c &d &ab &cd),
+      (narrowing &r1 &n1 &n2 &t1).
+  let proof e2 :=
+    modus aequans
+      (classification.specification &r2 &a &b &c &d &ab &cd),
+      (narrowing &r2 &n1 &n2 &t2).
+  leibniz &e1, &e2 in |- *.
+  quod idem est.
+Qed.
+
+End truth. (* holding.truth *)
+
+Module falsity. (* holding.falsity *)
+
+(* Monotonicity of [Kleene3.false] under refinement, for every relation. If a
+ * relation certainly does not hold, it remains so when each interval is
+ * replaced by a valid refinement of it.
+ *)
+(* holding.falsity.narrowing *)
+Theorem narrowing
+  : forall (r : Relation)
+           {x : Interval} {y : Interval} {x' : Interval} {y' : Interval} .
+      Interval.is_valid x' = true ->
+      Interval.is_valid y' = true ->
+      Interval.Refines x' x ->
+      Interval.Refines y' y ->
+      holds r x y = Kleene3.false ->
+      holds r x' y' = Kleene3.false.
+Proof.
+  intros r x y x' y' v1 v2 r1 r2.
+  match &r with | | | | | | | | | | | | | end.
+  - intro f.
+    ipso (before.falsity.narrowing &v1 &v2 &r1 &r2 &f).
+  - intro f.
+    ipso (meets.falsity.narrowing &v1 &v2 &r1 &r2 &f).
+  - intro f.
+    ipso (overlaps.falsity.narrowing &v1 &v2 &r1 &r2 &f).
+  - intro f.
+    ipso (starts.falsity.narrowing &v1 &v2 &r1 &r2 &f).
+  - intro f.
+    ipso (during.falsity.narrowing &v1 &v2 &r1 &r2 &f).
+  - intro f.
+    ipso (finishes.falsity.narrowing &v1 &v2 &r1 &r2 &f).
+  - intro f.
+    ipso (equals.falsity.narrowing &v1 &v2 &r1 &r2 &f).
+  - intro f.
+    ipso (before.falsity.narrowing &v2 &v1 &r2 &r1 &f).
+  - intro f.
+    ipso (meets.falsity.narrowing &v2 &v1 &r2 &r1 &f).
+  - intro f.
+    ipso (overlaps.falsity.narrowing &v2 &v1 &r2 &r1 &f).
+  - intro f.
+    ipso (starts.falsity.narrowing &v2 &v1 &r2 &r1 &f).
+  - intro f.
+    ipso (during.falsity.narrowing &v2 &v1 &r2 &r1 &f).
+  - intro f.
+    ipso (finishes.falsity.narrowing &v2 &v1 &r2 &r1 &f).
+Qed.
+
+End falsity. (* holding.falsity *)
+
+End holding. (* holding *)
 
 End Allen. (* Allen *)

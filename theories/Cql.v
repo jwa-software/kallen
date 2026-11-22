@@ -242,8 +242,8 @@ End falsity. (* before.falsity *)
 Theorem determinate
   : forall (a : Chronon) (b : Chronon) (c : Chronon) (d : Chronon) .
       before
-        (Interval.introduction (Instant.determinate a) (Instant.determinate b))
-        (Interval.introduction (Instant.determinate c) (Instant.determinate d))
+        (Interval.determinate a b)
+        (Interval.determinate c d)
       = Kleene3.from_bool (Comparable.lt Chronon.compare b c).
 Proof.
   intros a b c d.
@@ -360,8 +360,8 @@ End falsity. (* same_or_before.falsity *)
 Theorem determinate
   : forall (a : Chronon) (b : Chronon) (c : Chronon) (d : Chronon) .
       same_or_before
-        (Interval.introduction (Instant.determinate a) (Instant.determinate b))
-        (Interval.introduction (Instant.determinate c) (Instant.determinate d))
+        (Interval.determinate a b)
+        (Interval.determinate c d)
       = Kleene3.from_bool (Comparable.le Chronon.compare b c).
 Proof.
   intros a b c d.
@@ -457,8 +457,8 @@ End falsity. (* meets_before.falsity *)
 Theorem determinate
   : forall (a : Chronon) (b : Chronon) (c : Chronon) (d : Chronon) .
       meets_before
-        (Interval.introduction (Instant.determinate a) (Instant.determinate b))
-        (Interval.introduction (Instant.determinate c) (Instant.determinate d))
+        (Interval.determinate a b)
+        (Interval.determinate c d)
       = Kleene3.from_bool
           (Comparable.lt Chronon.compare b c
            && Comparable.le Chronon.compare c (Chronon.saturating_successor b))%bool.
@@ -585,8 +585,8 @@ End falsity. (* meets.falsity *)
 Theorem determinate
   : forall (a : Chronon) (b : Chronon) (c : Chronon) (d : Chronon) .
       meets
-        (Interval.introduction (Instant.determinate a) (Instant.determinate b))
-        (Interval.introduction (Instant.determinate c) (Instant.determinate d))
+        (Interval.determinate a b)
+        (Interval.determinate c d)
       = Kleene3.from_bool
           ((Comparable.lt Chronon.compare b c
             && Comparable.le Chronon.compare c (Chronon.saturating_successor b))
@@ -742,8 +742,8 @@ End falsity. (* overlaps.falsity *)
 Theorem determinate
   : forall (a : Chronon) (b : Chronon) (c : Chronon) (d : Chronon) .
       overlaps
-        (Interval.introduction (Instant.determinate a) (Instant.determinate b))
-        (Interval.introduction (Instant.determinate c) (Instant.determinate d))
+        (Interval.determinate a b)
+        (Interval.determinate c d)
       = Kleene3.from_bool
           (Comparable.le Chronon.compare c b && Comparable.le Chronon.compare a d)%bool.
 Proof.
@@ -895,8 +895,8 @@ End falsity. (* overlaps_before.falsity *)
 Theorem determinate
   : forall (a : Chronon) (b : Chronon) (c : Chronon) (d : Chronon) .
       overlaps_before
-        (Interval.introduction (Instant.determinate a) (Instant.determinate b))
-        (Interval.introduction (Instant.determinate c) (Instant.determinate d))
+        (Interval.determinate a b)
+        (Interval.determinate c d)
       = Kleene3.from_bool
           ((Comparable.le Chronon.compare c b && Comparable.le Chronon.compare a d)
            && Comparable.lt Chronon.compare a c)%bool.
@@ -1049,8 +1049,8 @@ End falsity. (* overlaps_after.falsity *)
 Theorem determinate
   : forall (a : Chronon) (b : Chronon) (c : Chronon) (d : Chronon) .
       overlaps_after
-        (Interval.introduction (Instant.determinate a) (Instant.determinate b))
-        (Interval.introduction (Instant.determinate c) (Instant.determinate d))
+        (Interval.determinate a b)
+        (Interval.determinate c d)
       = Kleene3.from_bool
           ((Comparable.le Chronon.compare c b && Comparable.le Chronon.compare a d)
            && Comparable.lt Chronon.compare d b)%bool.
@@ -1202,8 +1202,8 @@ End falsity. (* starts.falsity *)
 Theorem determinate
   : forall (a : Chronon) (b : Chronon) (c : Chronon) (d : Chronon) .
       starts
-        (Interval.introduction (Instant.determinate a) (Instant.determinate b))
-        (Interval.introduction (Instant.determinate c) (Instant.determinate d))
+        (Interval.determinate a b)
+        (Interval.determinate c d)
       = Kleene3.from_bool
           (Comparable.eq Chronon.compare a c && Comparable.le Chronon.compare b d)%bool.
 Proof.
@@ -1354,8 +1354,8 @@ End falsity. (* ends.falsity *)
 Theorem determinate
   : forall (a : Chronon) (b : Chronon) (c : Chronon) (d : Chronon) .
       ends
-        (Interval.introduction (Instant.determinate a) (Instant.determinate b))
-        (Interval.introduction (Instant.determinate c) (Instant.determinate d))
+        (Interval.determinate a b)
+        (Interval.determinate c d)
       = Kleene3.from_bool
           (Comparable.le Chronon.compare c a && Comparable.eq Chronon.compare b d)%bool.
 Proof.
@@ -1506,8 +1506,8 @@ End falsity. (* includes.falsity *)
 Theorem determinate
   : forall (a : Chronon) (b : Chronon) (c : Chronon) (d : Chronon) .
       includes
-        (Interval.introduction (Instant.determinate a) (Instant.determinate b))
-        (Interval.introduction (Instant.determinate c) (Instant.determinate d))
+        (Interval.determinate a b)
+        (Interval.determinate c d)
       = Kleene3.from_bool
           (Comparable.le Chronon.compare a c && Comparable.le Chronon.compare d b)%bool.
 Proof.
@@ -1698,8 +1698,8 @@ End falsity. (* properly_includes.falsity *)
 Theorem determinate
   : forall (a : Chronon) (b : Chronon) (c : Chronon) (d : Chronon) .
       properly_includes
-        (Interval.introduction (Instant.determinate a) (Instant.determinate b))
-        (Interval.introduction (Instant.determinate c) (Instant.determinate d))
+        (Interval.determinate a b)
+        (Interval.determinate c d)
       = Kleene3.from_bool
           ((Comparable.le Chronon.compare a c && Comparable.le Chronon.compare d b)
            && (Comparable.lt Chronon.compare a c || Comparable.lt Chronon.compare d b))%bool.

@@ -45,6 +45,11 @@ Definition upper_end := fun (i : Interval) .
   | Interval.introduction _ h => h
   end.
 
+(* The interval whose ends are known to be [c1] and [c2]. *)
+(* [Chronon -> Chronon -> Interval] *)
+Definition determinate := fun (c1 : Chronon) (c2 : Chronon) .
+  Interval.introduction (Instant.determinate c1) (Instant.determinate c2).
+
 (* Both ends are valid, and the lower end is not certainly after the upper end.
  * It may be after it for some of their chronons: those pairs are not part of
  * the interval.
@@ -143,6 +148,24 @@ Proof.
 Qed.
 
 End refinement. (* refinement *)
+
+Module world. (* world *)
+
+(* A world, taken as an interval with determinate ends, refines the interval:
+ * a completion of an end is a determinate instant inside that end.
+ *)
+(* world.refinement *)
+Theorem refinement
+  : forall (i : Interval) (c1 : Chronon) (c2 : Chronon) .
+      World i c1 c2 -> Refines (determinate c1 c2) i.
+Proof.
+  intros i c1 c2 w.
+  simpl World in &w.
+  match &w with | ends _ end.
+  ipso &ends.
+Qed.
+
+End world. (* world *)
 
 Module validity. (* validity *)
 

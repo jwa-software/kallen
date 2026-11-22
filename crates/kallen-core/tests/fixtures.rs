@@ -1,0 +1,314 @@
+// SPDX-FileCopyrightText: Junzhe Wang <research@junzhewang.de>
+// SPDX-License-Identifier: MIT
+
+//! The crate answers the questions of the oracle's fixtures as the oracle
+//! does.
+//!
+//! `oracle/fixtures/input.txt` holds one question a line and
+//! `oracle/fixtures/expected.txt` the answer to each; the oracle, the program
+//! extracted from the proofs, is tested on the same two files. Here
+//! [`answer`] answers the questions with this crate instead. The notation
+//! is that of `oracle/oracle.ml`: a chronon is an integer, an instant its
+//! earliest and its latest chronon, an interval its lower and its upper
+//! end, a key its hull and its kernel.
+
+use kallen_core::{Bound, Chronon, Instant, Interval, Key, Kleene3, Mode, Relation};
+use kallen_core::{allen, cql, index};
+
+const INPUT: &str = include_str!(concat!(
+    env!("CARGO_MANIFEST_DIR"),
+    "/../../oracle/fixtures/input.txt"
+));
+
+const EXPECTED: &str = include_str!(concat!(
+    env!("CARGO_MANIFEST_DIR"),
+    "/../../oracle/fixtures/expected.txt"
+));
+
+/// The questions that this crate cannot answer yet: reading a date-time
+/// down to a precision. The number is fixed here so that a question left
+/// out by mistake fails the test.
+const UNANSWERED: usize = 18;
+
+/// The 13 relations under the names of their functions.
+const RELATIONS: [(&str, Relation); 13] = [
+    ("before", Relation::Before),
+    ("meets", Relation::Meets),
+    ("overlaps", Relation::Overlaps),
+    ("starts", Relation::Starts),
+    ("during", Relation::During),
+    ("finishes", Relation::Finishes),
+    ("equals", Relation::Equals),
+    ("after", Relation::After),
+    ("met_by", Relation::MetBy),
+    ("overlapped_by", Relation::OverlappedBy),
+    ("started_by", Relation::StartedBy),
+    ("contains", Relation::Contains),
+    ("finished_by", Relation::FinishedBy),
+];
+
+/// An operator of CQL between two intervals.
+type Operator = fn(Interval, Interval) -> Kleene3;
+
+const OPERATORS: [(&str, Operator); 16] = [
+    ("before", cql::before),
+    ("same_or_before", cql::same_or_before),
+    ("meets_before", cql::meets_before),
+    ("meets", cql::meets),
+    ("overlaps", cql::overlaps),
+    ("overlaps_before", cql::overlaps_before),
+    ("overlaps_after", cql::overlaps_after),
+    ("starts", cql::starts),
+    ("ends", cql::ends),
+    ("includes", cql::includes),
+    ("properly_includes", cql::properly_includes),
+    ("after", cql::after),
+    ("same_or_after", cql::same_or_after),
+    ("meets_after", cql::meets_after),
+    ("included_in", cql::included_in),
+    ("properly_included_in", cql::properly_included_in),
+];
+
+/// Why a question cannot be answered; the oracle writes it after "error: ".
+type Refusal = String;
+
+/// Reads an integer.
+///
+/// * `word` -- one word of a question.
+///
+/// * Returns the refusal "not a number" for anything else.
+fn number(word: &str) -> Result<i64, Refusal> {
+    word.parse().map_err(|_| format!("not a number: {word}"))
+}
+
+/// Reads a chronon.
+///
+/// * `word` -- one word of a question.
+///
+/// * Returns the refusal "not a chronon" for a number that is not valid.
+fn chronon(word: &str) -> Result<Chronon, Refusal> {
+    Chronon::make(number(word)?).ok_or_else(|| format!("not a chronon: {word}"))
+}
+
+/// Reads an instant.
+///
+/// * `words` -- two words: the earliest chronon, then the latest.
+///
+/// * Returns the refusal of the first word that is not a chronon.
+fn instant(words: &[&str]) -> Result<Instant, Refusal> {
+    Ok(Instant {
+        earliest: chronon(words[0])?,
+        latest: chronon(words[1])?,
+    })
+}
+
+/// Reads an interval.
+///
+/// * `words` -- four words: the lower end, then the upper end.
+///
+/// * Returns the refusal of the first word that is not a chronon.
+fn interval(words: &[&str]) -> Result<Interval, Refusal> {
+    Ok(Interval {
+        lower_end: instant(&words[0..2])?,
+        upper_end: instant(&words[2..4])?,
+    })
+}
+
+/// Reads a key.
+///
+/// * `words` -- eight words: the hull, then the kernel.
+///
+/// * Returns the refusal of the first word that is not a chronon.
+fn key(words: &[&str]) -> Result<Key, Refusal> {
+    Ok(Key {
+        hull: interval(&words[0..4])?,
+        kernel: interval(&words[4..8])?,
+    })
+}
+
+/// Reads the name of a relation.
+///
+/// * `word` -- a name as in [`RELATIONS`].
+///
+/// * Returns the refusal "not a relation" for any other word.
+fn relation(word: &str) -> Result<Relation, Refusal> {
+    RELATIONS
+        .iter()
+        .find(|(name, _)| *name == word)
+        .map(|(_, r)| *r)
+        .ok_or_else(|| format!("not a relation: {word}"))
+}
+
+/// Reads the name of an operator of CQL.
+///
+/// * `word` -- a name as in [`OPERATORS`].
+///
+/// * Returns the refusal "not an operator" for any other word.
+fn operator(word: &str) -> Result<Operator, Refusal> {
+    OPERATORS
+        .iter()
+        .find(|(name, _)| *name == word)
+        .map(|(_, o)| *o)
+        .ok_or_else(|| format!("not an operator: {word}"))
+}
+
+/// Reads a mode of search.
+///
+/// * `word` -- "must_match" or "may_match".
+///
+/// * Returns the refusal "not a mode" for any other word.
+fn mode(word: &str) -> Result<Mode, Refusal> {
+    match word {
+        "must_match" => Ok(Mode::MustMatch),
+        "may_match" => Ok(Mode::MayMatch),
+        _ => Err(format!("not a mode: {word}")),
+    }
+}
+
+/// Reads how an end is written.
+///
+/// * `word` -- "closed" or "open".
+///
+/// * Returns the refusal "not a bound" for any other word.
+fn bound(word: &str) -> Result<Bound, Refusal> {
+    match word {
+        "closed" => Ok(Bound::Closed),
+        "open" => Ok(Bound::Open),
+        _ => Err(format!("not a bound: {word}")),
+    }
+}
+
+/// Writes a relation.
+///
+/// * `r` -- any of the 13.
+///
+/// * Returns its name as in [`RELATIONS`].
+fn relation_text(r: Relation) -> String {
+    RELATIONS
+        .iter()
+        .find(|(_, value)| *value == r)
+        .map(|(name, _)| name.to_string())
+        .expect("every relation has a name")
+}
+
+/// Writes a truth value.
+///
+/// * `v` -- the answer of a relation or of an operator.
+///
+/// * Returns "true", "unknown" or "false".
+fn kleene_text(v: Kleene3) -> String {
+    match v {
+        Kleene3::True => "true",
+        Kleene3::Unknown => "unknown",
+        Kleene3::False => "false",
+    }
+    .to_string()
+}
+
+/// Writes an instant.
+///
+/// * `i` -- valid or not.
+///
+/// * Returns the earliest chronon, a space, and the latest.
+fn instant_text(i: Instant) -> String {
+    format!("{} {}", i.earliest.value(), i.latest.value())
+}
+
+/// Writes an interval.
+///
+/// * `x` -- valid or not.
+///
+/// * Returns the lower end, a space, and the upper end.
+fn interval_text(x: Interval) -> String {
+    format!(
+        "{} {}",
+        instant_text(x.lower_end),
+        instant_text(x.upper_end)
+    )
+}
+
+/// Writes a key.
+///
+/// * `k` -- the key of a subtree.
+///
+/// * Returns the hull, a space, and the kernel.
+fn key_text(k: Key) -> String {
+    format!("{} {}", interval_text(k.hull), interval_text(k.kernel))
+}
+
+/// Answers one question with this crate.
+///
+/// * `words` -- the question, split at spaces.
+///
+/// * Returns the answer as the oracle writes it, `None` for a question
+///   about a date-time, or the refusal for a question that has no answer.
+fn answer(words: &[&str]) -> Result<Option<String>, Refusal> {
+    let text = match words {
+        ["holds", r, rest @ ..] if rest.len() == 8 => {
+            let r = relation(r)?;
+            kleene_text(allen::holds(
+                r,
+                interval(&rest[0..4])?,
+                interval(&rest[4..8])?,
+            ))
+        },
+        ["cql", o, rest @ ..] if rest.len() == 8 => {
+            let o = operator(o)?;
+            kleene_text(o(interval(&rest[0..4])?, interval(&rest[4..8])?))
+        },
+        ["classification", a, b, c, d] => relation_text(allen::classification(
+            chronon(a)?,
+            chronon(b)?,
+            chronon(c)?,
+            chronon(d)?,
+        )),
+        ["union", rest @ ..] if rest.len() == 16 => {
+            key_text(index::union(key(&rest[0..8])?, key(&rest[8..16])?))
+        },
+        ["consistent", m, r, rest @ ..] if rest.len() == 12 => {
+            let m = mode(m)?;
+            let r = relation(r)?;
+            index::is_consistent(m, r, key(&rest[0..8])?, interval(&rest[8..12])?).to_string()
+        },
+        ["interval", b1, e1, l1, e2, l2, b2] => {
+            let made = Interval::make(
+                bound(b1)?,
+                instant(&[e1, l1])?,
+                instant(&[e2, l2])?,
+                bound(b2)?,
+            );
+            made.map_or("none".to_string(), interval_text)
+        },
+        ["instant", rest @ ..] if rest.len() == 9 => return Ok(None),
+        _ => return Err("not a question".to_string()),
+    };
+    Ok(Some(text))
+}
+
+/// Every question of the fixtures that the crate can answer gets the
+/// expected answer, and the ones it cannot are exactly those about a
+/// date-time.
+#[test]
+fn the_crate_answers_as_the_oracle() {
+    let questions: Vec<&str> = INPUT.lines().collect();
+    let expected: Vec<&str> = EXPECTED.lines().collect();
+    assert_eq!(questions.len(), expected.len());
+
+    let mut unanswered = 0;
+    for (question, expected) in questions.iter().zip(expected) {
+        let words: Vec<&str> = question.split_whitespace().collect();
+        match answer(&words) {
+            Ok(None) => unanswered += 1,
+            Ok(Some(text)) => assert_eq!(text, expected, "{question}"),
+            Err(refusal) => assert_eq!(format!("error: {refusal}"), expected, "{question}"),
+        }
+    }
+    assert_eq!(unanswered, UNANSWERED);
+}
+
+/// The two sizes that the stored type and the index key rest on.
+#[test]
+fn an_interval_is_32_bytes_and_a_key_64() {
+    assert_eq!(size_of::<Interval>(), 32);
+    assert_eq!(size_of::<Key>(), 64);
+}

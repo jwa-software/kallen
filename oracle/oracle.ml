@@ -140,7 +140,7 @@ let precisions =
   ]
 ;;
 
-let modes = [ "certain", Index.Certain; "possible", Index.Possible ]
+let modes = [ "must_match", Index.MustMatch; "may_match", Index.MayMatch ]
 let bounds = [ "closed", Interval.Closed; "open", Interval.Open ]
 
 let named kind names word =

@@ -1,0 +1,12 @@
+# SPDX-FileCopyrightText: Junzhe Wang <research@junzhewang.de>
+# SPDX-License-Identifier: MIT
+
+[package]
+name = "kallen-core"
+description = "Allen's interval relations over time points known only up to a range, answered in the three-valued logic of Kleene"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+authors.workspace = true
+repository.workspace = true

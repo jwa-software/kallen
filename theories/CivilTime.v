@@ -149,6 +149,29 @@ Proof.
     ipso &a.
 Qed.
 
+(* construction.inversion *)
+Theorem inversion
+  : forall (d : Date) (t : Time) (o : Offset) (c : CivilTime) .
+      make d t o = Some c -> (date c = d /\ time c = t) /\ offset c = o.
+Proof.
+  intros d t o c e.
+  simpl make in &e.
+  match (Assert.guarding.inversion _ _ _ &e) with | a same end.
+  leibniz <- &same in |- *.
+  simpl date, time, offset in |- *.
+  ipso (conjoin (conjoin (refl &d), (refl &t)), (refl &o)).
+Qed.
+
+(* construction.reconstruction *)
+Theorem reconstruction
+  : forall (c : CivilTime) . make (date c) (time c) (offset c) = Some c.
+Proof.
+  intro c.
+  match &c with | introduction d t o a end.
+  simpl date, time, offset, make in |- *.
+  ipso (Assert.guarding.evaluation _ _ &a).
+Qed.
+
 End construction. (* construction *)
 
 Module conversion. (* conversion *)

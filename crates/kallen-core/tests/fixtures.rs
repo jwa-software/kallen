@@ -13,6 +13,7 @@
 //! end, a key its hull and its kernel.
 
 use kallen_core::{Bound, Chronon, Instant, Interval, Key, Kleene3, Mode, Relation};
+use kallen_core::{CivilTime, Date, Month, PartialDateTime, Precision, Time};
 use kallen_core::{allen, cql, index};
 
 const INPUT: &str = include_str!(concat!(
@@ -25,10 +26,17 @@ const EXPECTED: &str = include_str!(concat!(
     "/../../oracle/fixtures/expected.txt"
 ));
 
-/// The questions that this crate cannot answer yet: reading a date-time
-/// down to a precision. The number is fixed here so that a question left
-/// out by mistake fails the test.
-const UNANSWERED: usize = 18;
+/// The eight precisions in lower case.
+const PRECISIONS: [(&str, Precision); 8] = [
+    ("year", Precision::Year),
+    ("month", Precision::Month),
+    ("day", Precision::Day),
+    ("hour", Precision::Hour),
+    ("minute", Precision::Minute),
+    ("second", Precision::Second),
+    ("millisecond", Precision::Millisecond),
+    ("microsecond", Precision::Microsecond),
+];
 
 /// The 13 relations under the names of their functions.
 const RELATIONS: [(&str, Relation); 13] = [
@@ -236,13 +244,52 @@ fn key_text(k: Key) -> String {
     format!("{} {}", interval_text(k.hull), interval_text(k.kernel))
 }
 
+/// Reads the name of a precision.
+///
+/// * `word` -- a name as in [`PRECISIONS`].
+///
+/// * Returns the refusal "not a precision" for any other word.
+fn precision(word: &str) -> Result<Precision, Refusal> {
+    PRECISIONS
+        .iter()
+        .find(|(name, _)| *name == word)
+        .map(|(_, p)| *p)
+        .ok_or_else(|| format!("not a precision: {word}"))
+}
+
+/// Builds a partial date-time from the numbers of a question.
+///
+/// * `p` -- the precision to read to.
+/// * `fields` -- the year, the month, the day, the hour, the minute, the
+///   second, the microsecond and the offset in minutes, in that order.
+///
+/// * Returns `None` when the numbers name no civil time: a month that does
+///   not exist, a day past the end of its month, an hour of 24, a negative
+///   field.
+fn partial_date_time(p: Precision, fields: [i64; 8]) -> Option<PartialDateTime> {
+    let [year, month, day, hour, minute, second, microsecond, offset] = fields;
+    let month = Month::from_number(u32::try_from(month).ok()?)?;
+    let date = Date::make(u32::try_from(year).ok()?, month, u32::try_from(day).ok()?)?;
+    let time = Time::make(
+        u64::try_from(hour).ok()?,
+        u64::try_from(minute).ok()?,
+        u64::try_from(second).ok()?,
+        u64::try_from(microsecond).ok()?,
+    )?;
+    let civil_time = CivilTime::make(date, time, offset)?;
+    Some(PartialDateTime {
+        precision: p,
+        civil_time,
+    })
+}
+
 /// Answers one question with this crate.
 ///
 /// * `words` -- the question, split at spaces.
 ///
-/// * Returns the answer as the oracle writes it, `None` for a question
-///   about a date-time, or the refusal for a question that has no answer.
-fn answer(words: &[&str]) -> Result<Option<String>, Refusal> {
+/// * Returns the answer as the oracle writes it, or the refusal for a
+///   question that has no answer.
+fn answer(words: &[&str]) -> Result<String, Refusal> {
     let text = match words {
         ["holds", r, rest @ ..] if rest.len() == 8 => {
             let r = relation(r)?;
@@ -279,31 +326,33 @@ fn answer(words: &[&str]) -> Result<Option<String>, Refusal> {
             );
             made.map_or("none".to_string(), interval_text)
         },
-        ["instant", rest @ ..] if rest.len() == 9 => return Ok(None),
+        ["instant", p, rest @ ..] if rest.len() == 8 => {
+            let p = precision(p)?;
+            let mut fields = [0; 8];
+            for (field, word) in fields.iter_mut().zip(rest) {
+                *field = number(word)?;
+            }
+            partial_date_time(p, fields).map_or("none".to_string(), |x| instant_text(x.instant()))
+        },
         _ => return Err("not a question".to_string()),
     };
-    Ok(Some(text))
+    Ok(text)
 }
 
-/// Every question of the fixtures that the crate can answer gets the
-/// expected answer, and the ones it cannot are exactly those about a
-/// date-time.
+/// Every question of the fixtures gets the expected answer.
 #[test]
 fn the_crate_answers_as_the_oracle() {
     let questions: Vec<&str> = INPUT.lines().collect();
     let expected: Vec<&str> = EXPECTED.lines().collect();
     assert_eq!(questions.len(), expected.len());
 
-    let mut unanswered = 0;
     for (question, expected) in questions.iter().zip(expected) {
         let words: Vec<&str> = question.split_whitespace().collect();
         match answer(&words) {
-            Ok(None) => unanswered += 1,
-            Ok(Some(text)) => assert_eq!(text, expected, "{question}"),
+            Ok(text) => assert_eq!(text, expected, "{question}"),
             Err(refusal) => assert_eq!(format!("error: {refusal}"), expected, "{question}"),
         }
     }
-    assert_eq!(unanswered, UNANSWERED);
 }
 
 /// The two sizes that the stored type and the index key rest on.

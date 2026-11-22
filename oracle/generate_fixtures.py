@@ -22,8 +22,10 @@ It needs nothing beyond the standard library. A directory given as the first
 argument takes the two files instead of fixtures/.
 """
 
+import calendar
 import datetime
 import pathlib
+import random
 import sys
 
 # The finite chronons and the two infinities, as Chronon.v fixes them.
@@ -213,40 +215,52 @@ def microseconds_from_origin(moment):
     return (moment - ORIGIN) // MICROSECOND
 
 
+MICROSECONDS_IN_DAY = 24 * 60 * 60 * 10**6
+
+
+def unit_length(precision, year, month):
+    """The microseconds in the unit that a precision reads to."""
+    if precision == "year":
+        return (366 if calendar.isleap(year) else 365) * MICROSECONDS_IN_DAY
+    if precision == "month":
+        return calendar.monthrange(year, month)[1] * MICROSECONDS_IN_DAY
+    return {
+        "day": MICROSECONDS_IN_DAY,
+        "hour": 60 * 60 * 10**6,
+        "minute": 60 * 10**6,
+        "second": 10**6,
+        "millisecond": 1000,
+        "microsecond": 1,
+    }[precision]
+
+
 def instant(precision, year, month, day, hour, minute, second, microsecond, offset):
-    """The first and the last chronon, with the offset in minutes taken off."""
-    shift = offset * 60 * 10**6
-    moment = datetime.datetime(year, month, day, hour, minute, second, microsecond)
-    if precision == "microsecond":
-        # One chronon. datetime cannot hold the moment after 9999-12-31, so
-        # the end of this range is not found by going one unit on.
-        chronon = microseconds_from_origin(moment) - shift
-        return chronon, chronon
+    """The first and the last chronon, with the offset in minutes taken off.
+
+    The last chronon is the first plus the length of the unit, less one. It
+    is not found by going one unit on from the first, because datetime
+    cannot hold the moment after 9999-12-31.
+    """
     if precision == "year":
         first = datetime.datetime(year, 1, 1)
-        after = datetime.datetime(year + 1, 1, 1)
     elif precision == "month":
         first = datetime.datetime(year, month, 1)
-        after = datetime.datetime(year + (month == 12), month % 12 + 1, 1)
     elif precision == "day":
         first = datetime.datetime(year, month, day)
-        after = first + datetime.timedelta(days=1)
     elif precision == "hour":
         first = datetime.datetime(year, month, day, hour)
-        after = first + datetime.timedelta(hours=1)
     elif precision == "minute":
         first = datetime.datetime(year, month, day, hour, minute)
-        after = first + datetime.timedelta(minutes=1)
     elif precision == "second":
         first = datetime.datetime(year, month, day, hour, minute, second)
-        after = first + datetime.timedelta(seconds=1)
+    elif precision == "millisecond":
+        first = datetime.datetime(
+            year, month, day, hour, minute, second, microsecond - microsecond % 1000
+        )
     else:
-        first = moment.replace(microsecond=microsecond - microsecond % 1000)
-        after = first + datetime.timedelta(milliseconds=1)
-    return (
-        microseconds_from_origin(first) - shift,
-        microseconds_from_origin(after) - 1 - shift,
-    )
+        first = datetime.datetime(year, month, day, hour, minute, second, microsecond)
+    start = microseconds_from_origin(first) - offset * 60 * 10**6
+    return start, start + unit_length(precision, year, month) - 1
 
 
 # ---------------------------------------------------------------------------
@@ -434,6 +448,87 @@ def questions_and_answers():
         "day 10000 1 1 0 0 0 0 0",
         "day 2026 5 20 0 0 0 0 841",
         "day 0 1 1 0 0 0 0 0",
+    ):
+        ask("instant " + fields, "none")
+
+    def ask_instant(precision, fields):
+        first, last = instant(precision, *fields)
+        ask(f"instant {precision} " + " ".join(map(str, fields)), f"{first} {last}")
+
+    # The leap rule: a year and its February, for years on both sides of
+    # each clause of the rule and at the ends of the calendar.
+    for year in (1, 4, 100, 400, 1900, 2000, 2023, 2024, 2100, 2400, 9996, 9999):
+        ask_instant("year", (year, 6, 15, 12, 0, 0, 0, 0))
+        ask_instant("month", (year, 2, 10, 12, 0, 0, 0, 0))
+
+    # Every month of a common year and of a leap year.
+    for year in (2023, 2024):
+        for month in range(1, 13):
+            ask_instant("month", (year, month, 15, 12, 34, 56, 789012, 0))
+
+    # A day at the ends of a month, of a year and of the calendar, at the
+    # greatest offset either way and at none.
+    for year, month, day in (
+        (2024, 2, 29),
+        (2023, 2, 28),
+        (2024, 12, 31),
+        (2023, 1, 1),
+        (1, 1, 1),
+        (9999, 12, 31),
+    ):
+        for offset in (-840, 0, 840):
+            ask_instant("day", (year, month, day, 7, 8, 9, 10, offset))
+
+    # The fields of the clock at the two ends of a day and inside it.
+    for clock in ((0, 0, 0, 0), (23, 59, 59, 999999), (12, 0, 0, 500)):
+        for precision in ("hour", "minute", "second", "millisecond", "microsecond"):
+            ask_instant(precision, (2026, 11, 22, *clock, 330))
+
+    # Date-times drawn at random, each read to a precision drawn at random.
+    # The seed is fixed, so the same questions are written every time.
+    draw = random.Random(2026)
+    precisions = (
+        "year",
+        "month",
+        "day",
+        "hour",
+        "minute",
+        "second",
+        "millisecond",
+        "microsecond",
+    )
+    for _ in range(40):
+        year = draw.randint(1, 9999)
+        month = draw.randint(1, 12)
+        fields = (
+            year,
+            month,
+            draw.randint(1, calendar.monthrange(year, month)[1]),
+            draw.randint(0, 23),
+            draw.randint(0, 59),
+            draw.randint(0, 59),
+            draw.randint(0, 999999),
+            draw.randint(-840, 840),
+        )
+        ask_instant(draw.choice(precisions), fields)
+
+    # More numbers that name no civil time: a 29th of February in a common
+    # year and in a century year that is not leap, a 31st of April, a
+    # minute, a second and a microsecond past their bounds, a month, a day
+    # and an hour below theirs, and the first offset out of range either
+    # way.
+    for fields in (
+        "day 2023 2 29 0 0 0 0 0",
+        "day 1900 2 29 0 0 0 0 0",
+        "day 2024 4 31 0 0 0 0 0",
+        "minute 2026 5 20 0 60 0 0 0",
+        "second 2026 5 20 0 0 60 0 0",
+        "microsecond 2026 5 20 0 0 0 1000000 0",
+        "day 2026 0 1 0 0 0 0 0",
+        "day 2026 5 0 0 0 0 0 0",
+        "hour 2026 5 20 -1 0 0 0 0",
+        "day 2026 5 20 0 0 0 0 -841",
+        "year 2026 5 20 0 0 0 0 841",
     ):
         ask("instant " + fields, "none")
 

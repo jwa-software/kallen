@@ -1334,6 +1334,17 @@ Proof.
   match (Chronon.compare &c1 &c2) with | | | end; simpl in |- *; quod idem est.
 Qed.
 
+(* The two comparisons that make [eq] change places, and the conjunction of
+ * [Kleene3] does not depend on their order.
+ *)
+(* eq.symmetry *)
+Theorem symmetry : forall (i1 : Instant) (i2 : Instant) . eq i1 i2 = eq i2 i1.
+Proof.
+  intros i1 i2.
+  simpl eq in |- *.
+  ipso (Kleene3.conjunction.commutativity (le &i1 &i2) (le &i2 &i1)).
+Qed.
+
 End eq. (* eq *)
 
 End Instant. (* Instant *)

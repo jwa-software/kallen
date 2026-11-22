@@ -127,6 +127,15 @@ Definition predecessor := fun (i : Instant) .
       end
   end.
 
+(* Both chronons one step later, each staying where it is when it has no
+ * next chronon.
+ *)
+(* [Instant -> Instant] *)
+Definition saturating_successor := fun (i : Instant) .
+  Instant.introduction
+    (Chronon.saturating_successor (earliest i))
+    (Chronon.saturating_successor (latest i)).
+
 Module succession. (* succession *)
 
 (* succession.validity *)
@@ -152,6 +161,57 @@ Proof.
           (Comparable.order.reflection &e &l),
           (Chronon.succession.monotonicity _ _ _ _ &w &se &sl)).
 Qed.
+
+Module saturating. (* succession.saturating *)
+
+(* succession.saturating.validity *)
+Theorem validity
+  : forall (i : Instant) .
+      is_valid i = true -> is_valid (saturating_successor i) = true.
+Proof.
+  intros i valid.
+  simpl is_valid in &valid.
+  let proof w :=
+    modus aequans (Comparable.order.reflection (earliest &i) (latest &i)), &valid.
+  ipso
+    (modus aequans
+      (Comparable.order.reflection
+        (Chronon.saturating_successor (earliest &i))
+        (Chronon.saturating_successor (latest &i))),
+      (Chronon.succession.saturating.monotonicity _ _ &w)).
+Qed.
+
+(* The step of a completion is a completion of the step. *)
+(* succession.saturating.completion *)
+Theorem completion
+  : forall (i : Instant) (c : Chronon) .
+      Completion i c ->
+      Completion (saturating_successor i) (Chronon.saturating_successor c).
+Proof.
+  intros i c k.
+  simpl Completion in &k |- *.
+  match &k with | lower upper end.
+  ipso
+    (conjoin
+      (Chronon.succession.saturating.monotonicity _ _ &lower),
+      (Chronon.succession.saturating.monotonicity _ _ &upper)).
+Qed.
+
+(* succession.saturating.refinement *)
+Theorem refinement
+  : forall (i1 : Instant) (i2 : Instant) .
+      Refines i1 i2 -> Refines (saturating_successor i1) (saturating_successor i2).
+Proof.
+  intros i1 i2 r.
+  simpl Refines in &r |- *.
+  match &r with | lower upper end.
+  ipso
+    (conjoin
+      (Chronon.succession.saturating.monotonicity _ _ &lower),
+      (Chronon.succession.saturating.monotonicity _ _ &upper)).
+Qed.
+
+End saturating. (* succession.saturating *)
 
 End succession. (* succession *)
 
@@ -212,6 +272,25 @@ Proof.
 Qed.
 
 End refinement. (* refinement *)
+
+Module completion. (* completion *)
+
+(* An instant that has a completion is valid. *)
+(* completion.validity *)
+Theorem validity
+  : forall (i : Instant) (c : Chronon) . Completion i c -> is_valid i = true.
+Proof.
+  intros i c k.
+  simpl Completion in &k.
+  match &k with | lower upper end.
+  simpl is_valid in |- *.
+  ipso
+    (modus aequans
+      (Comparable.order.reflection (earliest &i) (latest &i)),
+      (Comparable.order.transitivity _ _ _ &lower &upper)).
+Qed.
+
+End completion. (* completion *)
 
 Module lt. (* lt *)
 
@@ -319,6 +398,26 @@ Proof.
       (Comparable.order.mixed.right.transitivity
         (Comparable.order.mixed.left.transitivity &upper &h)
         &lower)).
+Qed.
+
+(* One half of [specification]. It asks for no valid instant, because an
+ * instant that has a completion is valid.
+ *)
+(* lt.truth.soundness *)
+Theorem soundness
+  : forall (i1 : Instant) (i2 : Instant) (c1 : Chronon) (c2 : Chronon) .
+      lt i1 i2 = Kleene3.true -> Completion i1 c1 -> Completion i2 c2 -> c1 < c2.
+Proof.
+  intros i1 i2 c1 c2 t k1 k2.
+  let proof all :=
+    modus aequans
+      (specification
+        &i1
+        &i2
+        (completion.validity &i1 &c1 &k1)
+        (completion.validity &i2 &c2 &k2)),
+      &t.
+  ipso (&all &c1 &c2 &k1 &k2).
 Qed.
 
 End truth. (* lt.truth *)
@@ -530,6 +629,28 @@ Proof.
         &s)).
 Qed.
 
+(* lt.falsity.soundness *)
+Theorem soundness
+  : forall (i1 : Instant) (i2 : Instant) (c1 : Chronon) (c2 : Chronon) .
+      lt i1 i2 = Kleene3.false -> Completion i1 c1 -> Completion i2 c2 -> ~ (c1 < c2).
+Proof.
+  intros i1 i2 c1 c2 f k1 k2.
+  let proof all :=
+    modus aequans
+      (specification
+        &i1
+        &i2
+        (completion.validity &i1 &c1 &k1)
+        (completion.validity &i2 &c2 &k2)),
+      &f.
+  simpl (~ _) in |- *.
+  intro h.
+  ipso
+    (Comparable.order.strict.irreflexivity
+      _
+      (Comparable.order.mixed.left.transitivity (&all &c1 &c2 &k1 &k2) &h)).
+Qed.
+
 End falsity. (* lt.falsity *)
 
 (* Between two determinate instants the answer is never [Kleene3.unknown]. *)
@@ -655,6 +776,23 @@ Proof.
         _ _ _
         &upper
         (Comparable.order.transitivity _ _ _ &h &lower))).
+Qed.
+
+(* le.truth.soundness *)
+Theorem soundness
+  : forall (i1 : Instant) (i2 : Instant) (c1 : Chronon) (c2 : Chronon) .
+      le i1 i2 = Kleene3.true -> Completion i1 c1 -> Completion i2 c2 -> c1 <= c2.
+Proof.
+  intros i1 i2 c1 c2 t k1 k2.
+  let proof all :=
+    modus aequans
+      (specification
+        &i1
+        &i2
+        (completion.validity &i1 &c1 &k1)
+        (completion.validity &i2 &c2 &k2)),
+      &t.
+  ipso (&all &c1 &c2 &k1 &k2).
 Qed.
 
 End truth. (* le.truth *)
@@ -817,6 +955,28 @@ Proof.
         &s)).
 Qed.
 
+(* le.falsity.soundness *)
+Theorem soundness
+  : forall (i1 : Instant) (i2 : Instant) (c1 : Chronon) (c2 : Chronon) .
+      le i1 i2 = Kleene3.false -> Completion i1 c1 -> Completion i2 c2 -> ~ (c1 <= c2).
+Proof.
+  intros i1 i2 c1 c2 f k1 k2.
+  let proof all :=
+    modus aequans
+      (specification
+        &i1
+        &i2
+        (completion.validity &i1 &c1 &k1)
+        (completion.validity &i2 &c2 &k2)),
+      &f.
+  simpl (~ _) in |- *.
+  intro h.
+  ipso
+    (Comparable.order.strict.irreflexivity
+      _
+      (Comparable.order.mixed.left.transitivity &h (&all &c1 &c2 &k1 &k2))).
+Qed.
+
 End falsity. (* le.falsity *)
 
 (* le.determinate *)
@@ -956,6 +1116,23 @@ Proof.
           _ _ _
           &upper2
           (Comparable.order.transitivity _ _ _ &b &lower1)))).
+Qed.
+
+(* eq.truth.soundness *)
+Theorem soundness
+  : forall (i1 : Instant) (i2 : Instant) (c1 : Chronon) (c2 : Chronon) .
+      eq i1 i2 = Kleene3.true -> Completion i1 c1 -> Completion i2 c2 -> c1 = c2.
+Proof.
+  intros i1 i2 c1 c2 t k1 k2.
+  let proof all :=
+    modus aequans
+      (specification
+        &i1
+        &i2
+        (completion.validity &i1 &c1 &k1)
+        (completion.validity &i2 &c2 &k2)),
+      &t.
+  ipso (&all &c1 &c2 &k1 &k2).
 Qed.
 
 End truth. (* eq.truth *)
@@ -1124,6 +1301,23 @@ Proof.
       (modus aequans
         (reflection &j1 &j2),
         (disjoin _, (modus aequans (le.falsity.reflection &j2 &j1), &g2))).
+Qed.
+
+(* eq.falsity.soundness *)
+Theorem soundness
+  : forall (i1 : Instant) (i2 : Instant) (c1 : Chronon) (c2 : Chronon) .
+      eq i1 i2 = Kleene3.false -> Completion i1 c1 -> Completion i2 c2 -> ~ (c1 = c2).
+Proof.
+  intros i1 i2 c1 c2 f k1 k2.
+  let proof all :=
+    modus aequans
+      (specification
+        &i1
+        &i2
+        (completion.validity &i1 &c1 &k1)
+        (completion.validity &i2 &c2 &k2)),
+      &f.
+  ipso (&all &c1 &c2 &k1 &k2).
 Qed.
 
 End falsity. (* eq.falsity *)

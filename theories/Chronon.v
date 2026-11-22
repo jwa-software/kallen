@@ -149,6 +149,14 @@ Definition predecessor := fun (c : Chronon) .
   | false => Some c
   end.
 
+(* The next chronon, or [c] itself when it has none. So the latest finite
+ * chronon stays where it is, as the two infinities do, and a comparison with
+ * the result needs no case for a missing chronon.
+ *)
+(* [Chronon -> Chronon] *)
+Definition saturating_successor := fun (c : Chronon) .
+  Option.unwrap_or c (successor c).
+
 (* Two proofs of one validity are equal, so a chronon is its value. *)
 (* extensionality *)
 Theorem extensionality
@@ -610,6 +618,87 @@ Proof.
       leibniz &fixed in |- *.
       ipso (infinity.positive.maximum &c1').
 Qed.
+
+Module saturating. (* succession.saturating *)
+
+(* succession.saturating.extensivity *)
+Theorem extensivity : forall (c : Chronon) . (c <= saturating_successor c)%chronon.
+Proof.
+  intro c.
+  simpl saturating_successor in |- *.
+  match (successor &c) with | None | Some c' end |- e.
+  - simpl Option.unwrap_or in |- *.
+    ipso (Comparable.order.reflexivity &c).
+  - simpl Option.unwrap_or in |- *.
+    match (infinity.classification &c) with | finite | infinite end.
+    + ipso (disjoin _, (succession.order &c &c' &finite &e)).
+    + match &infinite with | low | high end.
+      * leibniz &low in |- *.
+        ipso (infinity.negative.minimum &c').
+      * leibniz &high in &e |- *.
+        ipso (disjoin (Option.some.injectivity &e), _).
+Qed.
+
+(* The step from [c1] does not pass a chronon after [c1]: it reaches the
+ * next one, or it stays.
+ *)
+(* succession.saturating.adjacency *)
+Theorem adjacency
+  : forall (c1 : Chronon) (c2 : Chronon) .
+      (c1 < c2)%chronon -> (saturating_successor c1 <= c2)%chronon.
+Proof.
+  intros c1 c2 h.
+  simpl saturating_successor in |- *.
+  match (successor &c1) with | None | Some c1' end |- e.
+  - simpl Option.unwrap_or in |- *.
+    ipso (disjoin _, &h).
+  - simpl Option.unwrap_or in |- *.
+    match (infinity.classification &c1) with | finite | infinite end.
+    + match (Comparable.order.totality &c1' &c2) with | forward | backward end.
+      * ipso &forward.
+      * match &backward with | same | smaller end.
+        { ipso (disjoin (symm &same), _). }
+        {
+          ex
+            (succession.adjacency &c1 &c1' &c2 &finite &e (conjoin &h, &smaller))
+            quodlibet.
+        }
+    + match &infinite with | low | high end.
+      * leibniz &low in &e.
+        lemma fixed : c1' = NegativeInfinity.
+        {
+          ipso (symm (Option.some.injectivity &e)).
+        }
+        leibniz &fixed in |- *.
+        ipso (infinity.negative.minimum &c2).
+      * leibniz &high in &h.
+        ex
+          (Comparable.order.strict.irreflexivity
+            _
+            (Comparable.order.mixed.right.transitivity
+              &h
+              (infinity.positive.maximum &c2)))
+          quodlibet.
+Qed.
+
+(* succession.saturating.monotonicity *)
+Theorem monotonicity
+  : forall (c1 : Chronon) (c2 : Chronon) .
+      (c1 <= c2)%chronon ->
+      (saturating_successor c1 <= saturating_successor c2)%chronon.
+Proof.
+  intros c1 c2 h.
+  match &h with | same | smaller end.
+  - leibniz &same in |- *.
+    ipso (Comparable.order.reflexivity (saturating_successor &c2)).
+  - ipso
+      (Comparable.order.transitivity
+        _ _ _
+        (adjacency &c1 &c2 &smaller)
+        (extensivity &c2)).
+Qed.
+
+End saturating. (* succession.saturating *)
 
 End succession. (* succession *)
 

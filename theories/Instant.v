@@ -456,11 +456,10 @@ End falsity. (* lt.falsity *)
 Theorem determinate
   : forall (c1 : Chronon) (c2 : Chronon) .
       lt (Instant.determinate c1) (Instant.determinate c2)
-      = Kleene3.from_bool (Bool.negate (Comparable.le Chronon.compare c2 c1)).
+      = Kleene3.from_bool (Comparable.lt Chronon.compare c1 c2).
 Proof.
   intros c1 c2.
-  simpl lt, Instant.determinate, earliest, latest, Comparable.le in |- *.
-  leibniz (Chronon.comparison.antisymmetry &c2 &c1) in |- *.
+  simpl lt, Instant.determinate, earliest, latest, Comparable.lt in |- *.
   match (Chronon.compare &c1 &c2) with | | | end; simpl in |- *; quod idem est.
 Qed.
 

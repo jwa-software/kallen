@@ -1,0 +1,13 @@
+# SPDX-FileCopyrightText: Junzhe Wang <research@junzhewang.de>
+# SPDX-License-Identifier: MIT
+
+# JW is not in the opam repository, so the version above does not say which
+# source to build. This names the one commit that the proofs here are checked
+# against; `make deps` pins it. Raise it in the change that needs the newer
+# library.
+pin-depends: [
+  [
+    "JW.0.1.0"
+    "git+https://github.com/jwa-software/JW.git#4d3f1b41ccd567c801b73fe3203a0bd9d1df30a3"
+  ]
+]

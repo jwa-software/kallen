@@ -1,0 +1,55 @@
+; SPDX-FileCopyrightText: Junzhe Wang <research@junzhewang.de>
+; SPDX-License-Identifier: MIT
+
+; Extract.v writes KAllen.ml and KAllen.mli; dune has to know the module
+; names before it runs the extraction, so they are listed here.
+
+(rocq.extraction
+ (prelude Extract)
+ (extracted_modules KAllen)
+ (theories
+  Ltac2
+  JW
+  JW.Dialect
+  JW.Core
+  JW.Tactics
+  JW.Algebra
+  JW.Relation
+  JW.Data
+  KAllen)
+ (flags :standard -noinit))
+
+; The extracted code is generated: an unused variable or an unused match case
+; in it says nothing about the library, so its warnings are off.
+
+(library
+ (name kallen_extraction)
+ (modules KAllen)
+ (wrapped false)
+ (flags
+  (:standard -w -a)))
+
+(executable
+ (name oracle)
+ (modules oracle)
+ (libraries kallen_extraction))
+
+; The test asks the oracle every question of fixtures/input.txt and compares
+; what it writes with fixtures/expected.txt, line by line. The expected
+; answers were worked out apart from the oracle, by generate_fixtures.py: on
+; exact intervals from the wording of Allen and of CQL, on uncertain ones by
+; a second implementation of the comparisons, and for the instants by a
+; calendar library. The build does not run that script; both fixtures are
+; kept in the repository.
+
+(rule
+ (with-stdout-to
+  actual.txt
+  (with-stdin-from
+   fixtures/input.txt
+   (run ./oracle.exe))))
+
+(rule
+ (alias runtest)
+ (action
+  (diff fixtures/expected.txt actual.txt)))

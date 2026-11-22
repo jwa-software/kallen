@@ -7,6 +7,7 @@ From JW Require Import Data.Base.Bool.
 From JW Require Import Data.Base.Comparison.
 From JW Require Import Data.Base.Kleene3.
 From JW Require Import Data.Comparable.
+From JW Require Import Data.Option.
 From JW Require Import Tactics.Equation.
 From JW Require Import Tactics.Modus.
 From KAllen Require Import Chronon.
@@ -101,6 +102,86 @@ Definition le := fun (i1 : Instant) (i2 : Instant) .
 (* [Instant -> Instant -> Kleene3] *)
 Definition eq := fun (i1 : Instant) (i2 : Instant) .
   Kleene3.and (le i1 i2) (le i2 i1).
+
+(* Both chronons one step later, [None] when either has no next chronon. *)
+(* [Instant -> Option Instant] *)
+Definition successor := fun (i : Instant) .
+  match Chronon.successor (earliest i) with
+  | None   => None
+  | Some e =>
+      match Chronon.successor (latest i) with
+      | None   => None
+      | Some l => Some (Instant.introduction e l)
+      end
+  end.
+
+(* Both chronons one step earlier. *)
+(* [Instant -> Option Instant] *)
+Definition predecessor := fun (i : Instant) .
+  match Chronon.predecessor (earliest i) with
+  | None   => None
+  | Some e =>
+      match Chronon.predecessor (latest i) with
+      | None   => None
+      | Some l => Some (Instant.introduction e l)
+      end
+  end.
+
+Module succession. (* succession *)
+
+(* succession.validity *)
+Theorem validity
+  : forall (i : Instant) (j : Instant) .
+      is_valid i = true -> successor i = Some j -> is_valid j = true.
+Proof.
+  intros i j valid.
+  simpl is_valid in &valid.
+  let proof w :=
+    modus aequans (Comparable.order.reflection (earliest &i) (latest &i)), &valid.
+  simpl successor in |- *.
+  match (Chronon.successor (earliest &i)) with | None | Some e end |- se.
+  - intro h.
+    ex &h quodlibet.
+  - match (Chronon.successor (latest &i)) with | None | Some l end |- sl.
+    + intro h.
+      ex &h quodlibet.
+    + intro h.
+      leibniz <- (Option.some.injectivity &h) in |- *.
+      ipso
+        (modus aequans
+          (Comparable.order.reflection &e &l),
+          (Chronon.succession.monotonicity _ _ _ _ &w &se &sl)).
+Qed.
+
+End succession. (* succession *)
+
+Module precession. (* precession *)
+
+(* precession.validity *)
+Theorem validity
+  : forall (i : Instant) (j : Instant) .
+      is_valid i = true -> predecessor i = Some j -> is_valid j = true.
+Proof.
+  intros i j valid.
+  simpl is_valid in &valid.
+  let proof w :=
+    modus aequans (Comparable.order.reflection (earliest &i) (latest &i)), &valid.
+  simpl predecessor in |- *.
+  match (Chronon.predecessor (earliest &i)) with | None | Some e end |- se.
+  - intro h.
+    ex &h quodlibet.
+  - match (Chronon.predecessor (latest &i)) with | None | Some l end |- sl.
+    + intro h.
+      ex &h quodlibet.
+    + intro h.
+      leibniz <- (Option.some.injectivity &h) in |- *.
+      ipso
+        (modus aequans
+          (Comparable.order.reflection &e &l),
+          (Chronon.precession.monotonicity _ _ _ _ &w &se &sl)).
+Qed.
+
+End precession. (* precession *)
 
 Module refinement. (* refinement *)
 

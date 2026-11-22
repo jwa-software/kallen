@@ -189,8 +189,40 @@ pub enum Relation {
     FinishedBy = 12,
 }
 
-/// The pairing of each relation with its converse.
+/// The pairing of each relation with its converse, and the way between a
+/// relation and its number.
 impl Relation {
+    /// The relation of a number.
+    ///
+    /// * `n` -- 0 for `Before`, 12 for `FinishedBy`.
+    ///
+    /// * Returns `None` for a number above 12.
+    pub const fn from_number(n: u8) -> Option<Relation> {
+        match n {
+            0 => Some(Relation::Before),
+            1 => Some(Relation::Meets),
+            2 => Some(Relation::Overlaps),
+            3 => Some(Relation::Starts),
+            4 => Some(Relation::During),
+            5 => Some(Relation::Finishes),
+            6 => Some(Relation::Equals),
+            7 => Some(Relation::After),
+            8 => Some(Relation::MetBy),
+            9 => Some(Relation::OverlappedBy),
+            10 => Some(Relation::StartedBy),
+            11 => Some(Relation::Contains),
+            12 => Some(Relation::FinishedBy),
+            _ => None,
+        }
+    }
+
+    /// The number of the relation.
+    ///
+    /// * Returns 0 for `Before`, 12 for `FinishedBy`.
+    pub const fn number(self) -> u8 {
+        self as u8
+    }
+
     /// The relation that holds from the second interval to the first.
     ///
     /// * Returns the converse; applied twice it gives `self` again.

@@ -3,6 +3,7 @@
  *)
 
 From JW Require Import Core.All.
+From JW Require Import Data.Assert.
 From JW Require Import Data.Base.Bool.
 From JW Require Import Data.Base.Comparison.
 From JW Require Import Data.Base.Kleene3.
@@ -61,6 +62,14 @@ Definition is_valid := fun (i : Interval) .
 Definition World := fun (i : Interval) (c1 : Chronon) (c2 : Chronon) .
   (Instant.Completion (lower_end i) c1 /\ Instant.Completion (upper_end i) c2) /\ c1 <= c2.
 
+(* [i1] is known at least as well as [i2]: each end refines the same end of
+ * [i2].
+ *)
+(* [Interval -> Interval -> Prop] *)
+Definition Refines := fun (i1 : Interval) (i2 : Interval) .
+  Instant.Refines (lower_end i1) (lower_end i2)
+  /\ Instant.Refines (upper_end i1) (upper_end i2).
+
 (* Whether an end, as it is written, belongs to the interval. *)
 Inductive Bound : Type :=
   | Closed : Bound
@@ -105,7 +114,63 @@ Definition make := fun (b1 : Bound) (i1 : Instant) (i2 : Instant) (b2 : Bound) .
       end
   end.
 
+Module refinement. (* refinement *)
+
+(* refinement.reflexivity *)
+Theorem reflexivity : forall (i : Interval) . Refines i i.
+Proof.
+  intro i.
+  simpl Refines in |- *.
+  ipso
+    (conjoin
+      (Instant.refinement.reflexivity (lower_end &i)),
+      (Instant.refinement.reflexivity (upper_end &i))).
+Qed.
+
+(* refinement.transitivity *)
+Theorem transitivity
+  : forall {i1 : Interval} {i2 : Interval} {i3 : Interval} .
+      Refines i1 i2 -> Refines i2 i3 -> Refines i1 i3.
+Proof.
+  intros i1 i2 i3 h k.
+  simpl Refines in &h, &k |- *.
+  match &h with | lower1 upper1 end.
+  match &k with | lower2 upper2 end.
+  ipso
+    (conjoin
+      (Instant.refinement.transitivity &lower1 &lower2),
+      (Instant.refinement.transitivity &upper1 &upper2)).
+Qed.
+
+End refinement. (* refinement *)
+
 Module validity. (* validity *)
+
+(* validity.ends *)
+Theorem ends
+  : forall (i : Interval) .
+      is_valid i = true ->
+      Instant.is_valid (lower_end i) = true /\ Instant.is_valid (upper_end i) = true.
+Proof.
+  intro i.
+  lemma both
+    : (Instant.is_valid (lower_end i) && Instant.is_valid (upper_end i))%bool = true ->
+      Instant.is_valid (lower_end i) = true /\ Instant.is_valid (upper_end i) = true.
+  {
+    intro h.
+    let proof a := modus aequans (Assert.specification _), &h.
+    match (modus aequans (Assert.conjunction _ _), &a) with | lower upper end.
+    let proof l := modus aequans (Assert.specification _), &lower.
+    let proof u := modus aequans (Assert.specification _), &upper.
+    ipso (conjoin &l, &u).
+  }
+  simpl is_valid in |- *.
+  match (Instant.le (lower_end &i) (upper_end &i)) with | | | end.
+  - ipso &both.
+  - ipso &both.
+  - intro h.
+    ex &h quodlibet.
+Qed.
 
 (* The earliest chronon of the lower end and the latest of the upper end are
  * the pair most likely to be in order: when they are not, no pair is.

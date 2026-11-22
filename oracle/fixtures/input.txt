@@ -91,14 +91,14 @@ classification 1 5 2 3
 classification 1 5 3 5
 union 1 2 3 5 1 2 3 5 2 2 4 6 2 2 4 6
 union 1 2 3 6 2 2 4 5 1 1 2 3 1 1 2 3
-consistent certain before 1 2 2 6 2 1 4 3 7 7 9 9
-consistent certain after 1 2 2 6 2 1 4 3 7 7 9 9
-consistent certain overlaps 1 2 2 6 2 1 4 3 3 4 8 8
-consistent certain before 1 2 2 6 2 1 4 3 5 6 9 9
-consistent possible before 1 2 2 6 2 1 4 3 7 7 9 9
-consistent possible after 1 2 2 6 2 1 4 3 7 7 9 9
-consistent possible overlaps 1 2 2 6 2 1 4 3 3 4 8 8
-consistent possible before 1 2 2 6 2 1 4 3 5 6 9 9
+consistent must_match before 1 2 2 6 2 1 4 3 7 7 9 9
+consistent must_match after 1 2 2 6 2 1 4 3 7 7 9 9
+consistent must_match overlaps 1 2 2 6 2 1 4 3 3 4 8 8
+consistent must_match before 1 2 2 6 2 1 4 3 5 6 9 9
+consistent may_match before 1 2 2 6 2 1 4 3 7 7 9 9
+consistent may_match after 1 2 2 6 2 1 4 3 7 7 9 9
+consistent may_match overlaps 1 2 2 6 2 1 4 3 3 4 8 8
+consistent may_match before 1 2 2 6 2 1 4 3 5 6 9 9
 interval open 5 5 9 9 open
 interval open 5 5 6 6 open
 interval closed 5 5 5 5 closed

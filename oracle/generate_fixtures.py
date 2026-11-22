@@ -180,7 +180,7 @@ def union(k1, k2):
 def is_consistent(mode, relation, key, query):
     hull, kernel = key
     possible = ALLEN[relation](hull, query) != FALSE
-    if mode == "certain":
+    if mode == "must_match":
         return possible and ALLEN[relation](kernel, query) == TRUE
     return possible
 
@@ -370,7 +370,7 @@ def questions_and_answers():
         ("overlaps", ((3, 4), (8, 8))),
         ("before", ((5, 6), (9, 9))),
     ]
-    for mode in ("certain", "possible"):
+    for mode in ("must_match", "may_match"):
         for relation, query in searches:
             ask(
                 f"consistent {mode} {relation} {key_text(three_rows)}"

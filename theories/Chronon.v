@@ -8,6 +8,7 @@ From JW Require Import Data.Base.Bool.
 From JW Require Import Data.Base.Comparison.
 From JW Require Import Data.Comparable.
 From JW Require Import Data.Machine.Int64.
+From JW Require Import Data.Number.Binary.SignedBin.
 From JW Require Import Data.Option.
 From JW Require Import Tactics.Equation.
 From JW Require Import Tactics.Modus.
@@ -127,6 +128,26 @@ Notation "c1 >= c2" := (LessOrEqual c2 c1) (only parsing)
 (* [Chronon -> Bool] *)
 Definition is_finite := fun (c : Chronon) .
   (Comparable.le compare Min c && Comparable.le compare c Max)%bool.
+
+(* The next chronon. An infinity is its own next chronon. The latest finite
+ * chronon has none: the step from it answers [None].
+ *)
+(* [Chronon -> Option Chronon] *)
+Definition successor := fun (c : Chronon) .
+  match is_finite c with
+  | true  => make (value c + Int64.One)
+  | false => Some c
+  end.
+
+(* The chronon before, with an infinity its own and none before the earliest
+ * finite chronon.
+ *)
+(* [Chronon -> Option Chronon] *)
+Definition predecessor := fun (c : Chronon) .
+  match is_finite c with
+  | true  => make (value c - Int64.One)
+  | false => Some c
+  end.
 
 (* Two proofs of one validity are equal, so a chronon is its value. *)
 (* extensionality *)
@@ -334,7 +355,415 @@ Qed.
 
 End positive. (* infinity.positive *)
 
+(* infinity.classification *)
+Theorem classification
+  : forall (c : Chronon) .
+      is_finite c = true \/ c = NegativeInfinity \/ c = PositiveInfinity.
+Proof.
+  intro c.
+  match &c with | introduction v a end.
+  match (modus aequans (Assert.disjunction _ _), &a) with | rest | above end.
+  - match (modus aequans (Assert.disjunction _ _), &rest) with | finite | below end.
+    + lemma computed : is_finite_value v = true.
+      {
+        ipso (modus aequans (Assert.specification _), &finite).
+      }
+      ipso (disjoin &computed, _).
+    + let proof e :=
+        modus aequans
+          (Comparable.comparison.equality.reflection &v negative_infinity_value),
+          (modus aequans (Assert.specification _), &below).
+      ipso
+        (disjoin
+          _,
+          (disjoin
+            (extensionality (Chronon.introduction &v &a) NegativeInfinity &e),
+            _)).
+  - let proof e :=
+      modus aequans
+        (Comparable.comparison.equality.reflection &v positive_infinity_value),
+        (modus aequans (Assert.specification _), &above).
+    ipso
+      (disjoin
+        _,
+        (disjoin
+          _,
+          (extensionality (Chronon.introduction &v &a) PositiveInfinity &e))).
+Qed.
+
 End infinity. (* infinity *)
+
+Module finite. (* finite *)
+
+(* A finite chronon is far from both ends of an [Int64], so one step from it
+ * does not wrap.
+ *)
+(* finite.interior *)
+Theorem interior
+  : forall (c : Chronon) .
+      is_finite c = true -> ~ (value c = Int64.Max) /\ ~ (value c = Int64.Min).
+Proof.
+  intros c finite.
+  match (bound.range &c &finite) with | lower upper end.
+  divide et impera.
+  - simpl (~ _) in |- *.
+    intro e.
+    lemma inside : max_value < Int64.Max.
+    {
+      lemma computed : Int64.compare max_value Int64.Max = Comparison.Lt.
+      {
+        ipso (Identity.reflexivity _).
+      }
+      ipso
+        (modus aequans
+          (Comparable.comparison.strict.specification max_value Int64.Max),
+          &computed).
+    }
+    lemma high : Comparable.LessOrEqual Int64.LessThan (value c) max_value.
+    {
+      match &upper with | same | smaller end.
+      - ipso (disjoin (congru value, &same), _).
+      - ipso (disjoin _, &smaller).
+    }
+    leibniz &e in &high.
+    ipso
+      (Comparable.order.strict.irreflexivity
+        _
+        (Comparable.order.mixed.left.transitivity &high &inside)).
+  - simpl (~ _) in |- *.
+    intro e.
+    lemma inside : Int64.Min < min_value.
+    {
+      lemma computed : Int64.compare Int64.Min min_value = Comparison.Lt.
+      {
+        ipso (Identity.reflexivity _).
+      }
+      ipso
+        (modus aequans
+          (Comparable.comparison.strict.specification Int64.Min min_value),
+          &computed).
+    }
+    lemma low : Comparable.LessOrEqual Int64.LessThan min_value (value c).
+    {
+      match &lower with | same | smaller end.
+      - ipso (disjoin (congru value, &same), _).
+      - ipso (disjoin _, &smaller).
+    }
+    leibniz &e in &low.
+    ipso
+      (Comparable.order.strict.irreflexivity
+        _
+        (Comparable.order.mixed.right.transitivity &inside &low)).
+Qed.
+
+End finite. (* finite *)
+
+Module succession. (* succession *)
+
+(* succession.evaluation *)
+Theorem evaluation
+  : forall (c : Chronon) (c' : Chronon) .
+      is_finite c = true -> successor c = Some c' -> value c' = value c + Int64.One.
+Proof.
+  intros c c' finite.
+  simpl successor in |- *.
+  leibniz &finite in |- *.
+  intro e.
+  match (Assert.guarding.inversion _ _ _ &e) with | a same end.
+  leibniz <- &same in |- *.
+  simpl value in |- *.
+  quod idem est.
+Qed.
+
+(* succession.order *)
+Theorem order
+  : forall (c : Chronon) (c' : Chronon) .
+      is_finite c = true -> successor c = Some c' -> (c < c')%chronon.
+Proof.
+  intros c c' finite e.
+  simpl LessThan in |- *.
+  leibniz (evaluation &c &c' &finite &e) in |- *.
+  match (finite.interior &c &finite) with | not_max _ end.
+  ipso (Int64.increment.extensivity (value &c) &not_max).
+Qed.
+
+(* No chronon lies between a finite chronon and the next. *)
+(* succession.adjacency *)
+Theorem adjacency
+  : forall (c : Chronon) (c' : Chronon) (x : Chronon) .
+      is_finite c = true ->
+      successor c = Some c' ->
+      ~ ((c < x)%chronon /\ (x < c')%chronon).
+Proof.
+  intros c c' x finite e.
+  simpl (~ _) in |- *.
+  intro both.
+  match &both with | above below end.
+  simpl LessThan in &above, &below.
+  leibniz (evaluation &c &c' &finite &e) in &below.
+  match (finite.interior &c &finite) with | not_max _ end.
+  lemma a : (Int64.to_b_signed (value c) < Int64.to_b_signed (value x))%b_signed.
+  {
+    ipso
+      (modus aequans
+        (Int64.Width.order.strict.specification (value &c) (value &x)),
+        &above).
+  }
+  lemma b
+    : (Int64.to_b_signed (value x)
+       < Int64.to_b_signed (value c + Int64.One))%b_signed.
+  {
+    ipso
+      (modus aequans
+        (Int64.Width.order.strict.specification (value &x) (value &c + Int64.One)),
+        &below).
+  }
+  leibniz (Int64.increment.exactness (value &c) &not_max) in &b.
+  ipso (SignedBin.order.increment.adjacency _ _ (conjoin &a, &b)).
+Qed.
+
+(* An infinity stays where it is and is still the least or the greatest, so
+ * only two finite chronons need the arithmetic.
+ *)
+(* succession.monotonicity *)
+Theorem monotonicity
+  : forall (c1 : Chronon) (c2 : Chronon) (c1' : Chronon) (c2' : Chronon) .
+      (c1 <= c2)%chronon ->
+      successor c1 = Some c1' ->
+      successor c2 = Some c2' ->
+      (c1' <= c2')%chronon.
+Proof.
+  intros c1 c2 c1' c2' h e1 e2.
+  match (infinity.classification &c1) with | finite1 | infinite1 end.
+  - match (infinity.classification &c2) with | finite2 | infinite2 end.
+    + match &h with | same | smaller end.
+      * leibniz &same in &e1.
+        leibniz &e1 in &e2.
+        ipso (disjoin (Option.some.injectivity &e2), _).
+      * simpl LessThan in &smaller.
+        match (finite.interior &c1 &finite1) with | not_max1 _ end.
+        match (finite.interior &c2 &finite2) with | not_max2 _ end.
+        lemma s
+          : (Int64.to_b_signed (value c1) < Int64.to_b_signed (value c2))%b_signed.
+        {
+          ipso
+            (modus aequans
+              (Int64.Width.order.strict.specification (value &c1) (value &c2)),
+              &smaller).
+        }
+        let proof moved :=
+          SignedBin.addition.order.strict.monotonicity 1%b_signed _ _ &s.
+        leibniz
+          (SignedBin.addition.commutativity 1%b_signed (Int64.to_b_signed (value &c1))),
+          (SignedBin.addition.commutativity 1%b_signed (Int64.to_b_signed (value &c2)))
+          in &moved.
+        leibniz <- (Int64.increment.exactness (value &c1) &not_max1) in &moved.
+        leibniz <- (Int64.increment.exactness (value &c2) &not_max2) in &moved.
+        lemma stepped : value c1' < value c2'.
+        {
+          leibniz
+            (evaluation &c1 &c1' &finite1 &e1),
+            (evaluation &c2 &c2' &finite2 &e2)
+            in |- *.
+          ipso
+            (modus aequans
+              (Int64.Width.order.strict.specification
+                (value &c1 + Int64.One)
+                (value &c2 + Int64.One)),
+              &moved).
+        }
+        ipso (disjoin _, &stepped).
+    + match &infinite2 with | low | high end.
+      * leibniz &low in &h.
+        let proof e :=
+          Comparable.order.antisymmetry _ _ &h (infinity.negative.minimum &c1).
+        leibniz &e in &e1.
+        lemma fixed : c1' = NegativeInfinity.
+        {
+          ipso (symm (Option.some.injectivity &e1)).
+        }
+        leibniz &fixed in |- *.
+        ipso (infinity.negative.minimum &c2').
+      * leibniz &high in &e2.
+        lemma fixed : c2' = PositiveInfinity.
+        {
+          ipso (symm (Option.some.injectivity &e2)).
+        }
+        leibniz &fixed in |- *.
+        ipso (infinity.positive.maximum &c1').
+  - match &infinite1 with | low | high end.
+    + leibniz &low in &e1.
+      lemma fixed : c1' = NegativeInfinity.
+      {
+        ipso (symm (Option.some.injectivity &e1)).
+      }
+      leibniz &fixed in |- *.
+      ipso (infinity.negative.minimum &c2').
+    + leibniz &high in &h.
+      let proof e :=
+        Comparable.order.antisymmetry _ _ (infinity.positive.maximum &c2) &h.
+      leibniz &e in &e2.
+      lemma fixed : c2' = PositiveInfinity.
+      {
+        ipso (symm (Option.some.injectivity &e2)).
+      }
+      leibniz &fixed in |- *.
+      ipso (infinity.positive.maximum &c1').
+Qed.
+
+End succession. (* succession *)
+
+Module precession. (* precession *)
+
+(* precession.evaluation *)
+Theorem evaluation
+  : forall (c : Chronon) (c' : Chronon) .
+      is_finite c = true -> predecessor c = Some c' -> value c' = value c - Int64.One.
+Proof.
+  intros c c' finite.
+  simpl predecessor in |- *.
+  leibniz &finite in |- *.
+  intro e.
+  match (Assert.guarding.inversion _ _ _ &e) with | a same end.
+  leibniz <- &same in |- *.
+  simpl value in |- *.
+  quod idem est.
+Qed.
+
+(* precession.order *)
+Theorem order
+  : forall (c : Chronon) (c' : Chronon) .
+      is_finite c = true -> predecessor c = Some c' -> (c' < c)%chronon.
+Proof.
+  intros c c' finite e.
+  simpl LessThan in |- *.
+  leibniz (evaluation &c &c' &finite &e) in |- *.
+  match (finite.interior &c &finite) with | _ not_min end.
+  ipso (Int64.decrement.extensivity (value &c) &not_min).
+Qed.
+
+(* precession.adjacency *)
+Theorem adjacency
+  : forall (c : Chronon) (c' : Chronon) (x : Chronon) .
+      is_finite c = true ->
+      predecessor c = Some c' ->
+      ~ ((c' < x)%chronon /\ (x < c)%chronon).
+Proof.
+  intros c c' x finite e.
+  simpl (~ _) in |- *.
+  intro both.
+  match &both with | above below end.
+  simpl LessThan in &above, &below.
+  leibniz (evaluation &c &c' &finite &e) in &above.
+  match (finite.interior &c &finite) with | _ not_min end.
+  lemma a
+    : (Int64.to_b_signed (value c - Int64.One)
+       < Int64.to_b_signed (value x))%b_signed.
+  {
+    ipso
+      (modus aequans
+        (Int64.Width.order.strict.specification (value &c - Int64.One) (value &x)),
+        &above).
+  }
+  lemma b : (Int64.to_b_signed (value x) < Int64.to_b_signed (value c))%b_signed.
+  {
+    ipso
+      (modus aequans
+        (Int64.Width.order.strict.specification (value &x) (value &c)),
+        &below).
+  }
+  leibniz (Int64.decrement.exactness (value &c) &not_min) in &a.
+  leibniz
+    <- (SignedBin.addition.inversion.subtraction
+         (Int64.to_b_signed (value &c))
+         1%b_signed)
+    in &b.
+  ipso (SignedBin.order.increment.adjacency _ _ (conjoin &a, &b)).
+Qed.
+
+(* precession.monotonicity *)
+Theorem monotonicity
+  : forall (c1 : Chronon) (c2 : Chronon) (c1' : Chronon) (c2' : Chronon) .
+      (c1 <= c2)%chronon ->
+      predecessor c1 = Some c1' ->
+      predecessor c2 = Some c2' ->
+      (c1' <= c2')%chronon.
+Proof.
+  intros c1 c2 c1' c2' h e1 e2.
+  match (infinity.classification &c1) with | finite1 | infinite1 end.
+  - match (infinity.classification &c2) with | finite2 | infinite2 end.
+    + match &h with | same | smaller end.
+      * leibniz &same in &e1.
+        leibniz &e1 in &e2.
+        ipso (disjoin (Option.some.injectivity &e2), _).
+      * simpl LessThan in &smaller.
+        match (finite.interior &c1 &finite1) with | _ not_min1 end.
+        match (finite.interior &c2 &finite2) with | _ not_min2 end.
+        lemma s
+          : (Int64.to_b_signed (value c1) < Int64.to_b_signed (value c2))%b_signed.
+        {
+          ipso
+            (modus aequans
+              (Int64.Width.order.strict.specification (value &c1) (value &c2)),
+              &smaller).
+        }
+        let proof moved :=
+          SignedBin.order.subtraction.left.monotonicity 1%b_signed _ _ &s.
+        leibniz <- (Int64.decrement.exactness (value &c1) &not_min1) in &moved.
+        leibniz <- (Int64.decrement.exactness (value &c2) &not_min2) in &moved.
+        lemma stepped : value c1' < value c2'.
+        {
+          leibniz
+            (evaluation &c1 &c1' &finite1 &e1),
+            (evaluation &c2 &c2' &finite2 &e2)
+            in |- *.
+          ipso
+            (modus aequans
+              (Int64.Width.order.strict.specification
+                (value &c1 - Int64.One)
+                (value &c2 - Int64.One)),
+              &moved).
+        }
+        ipso (disjoin _, &stepped).
+    + match &infinite2 with | low | high end.
+      * leibniz &low in &h.
+        let proof e :=
+          Comparable.order.antisymmetry _ _ &h (infinity.negative.minimum &c1).
+        leibniz &e in &e1.
+        lemma fixed : c1' = NegativeInfinity.
+        {
+          ipso (symm (Option.some.injectivity &e1)).
+        }
+        leibniz &fixed in |- *.
+        ipso (infinity.negative.minimum &c2').
+      * leibniz &high in &e2.
+        lemma fixed : c2' = PositiveInfinity.
+        {
+          ipso (symm (Option.some.injectivity &e2)).
+        }
+        leibniz &fixed in |- *.
+        ipso (infinity.positive.maximum &c1').
+  - match &infinite1 with | low | high end.
+    + leibniz &low in &e1.
+      lemma fixed : c1' = NegativeInfinity.
+      {
+        ipso (symm (Option.some.injectivity &e1)).
+      }
+      leibniz &fixed in |- *.
+      ipso (infinity.negative.minimum &c2').
+    + leibniz &high in &h.
+      let proof e :=
+        Comparable.order.antisymmetry _ _ (infinity.positive.maximum &c2) &h.
+      leibniz &e in &e2.
+      lemma fixed : c2' = PositiveInfinity.
+      {
+        ipso (symm (Option.some.injectivity &e2)).
+      }
+      leibniz &fixed in |- *.
+      ipso (infinity.positive.maximum &c1').
+Qed.
+
+End precession. (* precession *)
 
 Module construction. (* construction *)
 

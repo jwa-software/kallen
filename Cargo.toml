@@ -1,0 +1,14 @@
+# SPDX-FileCopyrightText: Junzhe Wang <research@junzhewang.de>
+# SPDX-License-Identifier: MIT
+
+[workspace]
+resolver = "3"
+members = ["crates/kallen-core"]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.100"
+license = "MIT"
+authors = ["Junzhe Wang <research@junzhewang.de>"]
+repository = "https://github.com/jwa-software/kallen"

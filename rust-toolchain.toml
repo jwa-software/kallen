@@ -1,0 +1,7 @@
+# SPDX-FileCopyrightText: Junzhe Wang <research@junzhewang.de>
+# SPDX-License-Identifier: MIT
+
+[toolchain]
+# NOTE: bump deliberately when a newer or older Rust is wanted.
+channel = "1.100.0"
+components = ["rust-src", "rust-analyzer", "clippy", "rustfmt"]

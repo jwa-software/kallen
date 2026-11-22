@@ -1,0 +1,14 @@
+# SPDX-FileCopyrightText: Junzhe Wang <research@junzhewang.de>
+# SPDX-License-Identifier: MIT
+
+# rustfmt.toml -- https://rust-lang.github.io/rustfmt/
+
+# --- Style pinning -----------------------------------------------------------
+style_edition = "2024"
+
+# --- Deviations from default -------------------------------------------------
+newline_style = "Unix"            # default "Auto" inherits each file's existing endings
+use_field_init_shorthand = true   # `Foo { x: x }` -> `Foo { x }`
+match_block_trailing_comma = true # `,` after block-bodied match arms, so every arm ends alike
+
+# --- Nightly -----------------------------------------------------------------

@@ -3,7 +3,7 @@
 
 [workspace]
 resolver = "3"
-members = ["crates/kallen-core"]
+members = ["crates/kallen-core", "crates/pg-kallen"]
 
 [workspace.package]
 version = "0.1.0"
@@ -12,3 +12,12 @@ rust-version = "1.100"
 license = "MIT"
 authors = ["Junzhe Wang <research@junzhewang.de>"]
 repository = "https://github.com/jwa-software/kallen"
+
+# PostgreSQL reports an error by unwinding, and pgrx turns a panic of Rust
+# into such an error at the border, so a panic has to unwind in every
+# profile of the extension. Cargo reads profiles only here, at the root.
+[profile.dev]
+panic = "unwind"
+
+[profile.release]
+panic = "unwind"

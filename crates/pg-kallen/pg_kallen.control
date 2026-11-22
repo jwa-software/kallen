@@ -1,0 +1,9 @@
+# SPDX-FileCopyrightText: Junzhe Wang <research@junzhewang.de>
+# SPDX-License-Identifier: MIT
+
+comment = 'Intervals whose ends are known only up to a range'
+default_version = '@CARGO_VERSION@'
+module_pathname = 'pg_kallen'
+relocatable = false
+superuser = true
+trusted = false

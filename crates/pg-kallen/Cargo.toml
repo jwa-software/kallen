@@ -1,0 +1,34 @@
+# SPDX-FileCopyrightText: Junzhe Wang <research@junzhewang.de>
+# SPDX-License-Identifier: MIT
+
+[package]
+name = "pg-kallen"
+description = "A PostgreSQL type for intervals whose ends are known only up to a range"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+authors.workspace = true
+repository.workspace = true
+publish = false
+
+# PostgreSQL loads an extension as a shared library.
+[lib]
+crate-type = ["cdylib"]
+
+# pgrx binds to one major version of PostgreSQL, which a feature names; 18
+# is the one this crate is tested on. Under `pg_test` the library carries
+# its tests into the server that runs them.
+[features]
+default = ["pg18"]
+pg18 = ["pgrx/pg18", "pgrx-tests/pg18"]
+pg_test = []
+
+# pgrx is pinned exactly: an extension is built by the cargo-pgrx of the
+# same release.
+[dependencies]
+kallen-core = { version = "0.1.0", path = "../kallen-core" }
+pgrx = "=0.20.0"
+
+[dev-dependencies]
+pgrx-tests = "=0.20.0"

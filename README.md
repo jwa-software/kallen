@@ -30,5 +30,5 @@ To try the type, `cargo pgrx run --package pg-kallen pg18` installs the extensio
 - `theories/` -- the definitions and their proofs: the chronon and the instant, the reading of a partial date-time, the interval, the 13 relations of Allen, the interval operators of CQL, and the key of a search tree over intervals.
 - `oracle/` -- the code extracted from the proofs, as a program that reads one question a line and writes the answer.
 - `crates/kallen-core/` -- the same definitions in Rust, `no_std` and with no dependency, under the same names. It is tested on the fixtures of the oracle, and compared with the oracle itself on generated questions.
-- `crates/pg-kallen/` -- the PostgreSQL extension `pg_kallen`: the type `kallen_interval`, an interval stored in 32 bytes. Its tests run inside a PostgreSQL server.
+- `crates/pg-kallen/` -- the PostgreSQL extension `pg_kallen`: the type `kallen_interval`, an interval stored in 32 bytes, and the 13 relations of Allen as functions that answer `true`, `false` or null. Its tests run inside a PostgreSQL server.
 - `oracle/fixtures/` -- the questions and the expected answers of the oracle's test. `oracle/generate_fixtures.py` writes them from models that share no code with the oracle; the build does not run it.

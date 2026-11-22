@@ -1216,9 +1216,7 @@ Qed.
 (* truncation.refinement *)
 Theorem refinement
   : forall (q : Precision) (x : PartialDateTime) .
-      Instant.Refines
-        (PartialDateTime.instant x)
-        (PartialDateTime.instant (truncate q x)).
+      (PartialDateTime.instant (truncate q x) [= PartialDateTime.instant x)%instant.
 Proof.
   intros q x.
   let proof finer := Comparable.minimum.right.projection &q (PartialDateTime.precision &x).

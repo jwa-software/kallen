@@ -23,5 +23,5 @@ The Rocq and OCaml commands run under `opam exec --`, so the tools of the active
 
 - `theories/` -- the definitions and their proofs: the chronon and the instant, the reading of a partial date-time, the interval, the 13 relations of Allen, the interval operators of CQL, and the key of a search tree over intervals.
 - `oracle/` -- the code extracted from the proofs, as a program that reads one question a line and writes the answer.
-- `crates/kallen-core/` -- the same definitions in Rust, `no_std` and with no dependency, under the same names. It is tested on the fixtures of the oracle.
+- `crates/kallen-core/` -- the same definitions in Rust, `no_std` and with no dependency, under the same names. It is tested on the fixtures of the oracle, and compared with the oracle itself on generated questions.
 - `oracle/fixtures/` -- the questions and the expected answers of the oracle's test. `oracle/generate_fixtures.py` writes them from models that share no code with the oracle; the build does not run it.

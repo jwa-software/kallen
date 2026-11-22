@@ -401,12 +401,12 @@ Qed.
 
 End infinity. (* infinity *)
 
-Module finite. (* finite *)
+Module finiteness. (* finiteness *)
 
 (* A finite chronon is far from both ends of an [Int64], so one step from it
  * does not wrap.
  *)
-(* finite.interior *)
+(* finiteness.interior *)
 Theorem interior
   : forall (c : Chronon) .
       is_finite c = true -> ~ (value c = Int64.Max) /\ ~ (value c = Int64.Min).
@@ -464,7 +464,7 @@ Proof.
         (Comparable.order.mixed.right.transitivity &inside &low)).
 Qed.
 
-End finite. (* finite *)
+End finiteness. (* finiteness *)
 
 Module succession. (* succession *)
 
@@ -491,7 +491,7 @@ Proof.
   intros c c' finite e.
   simpl LessThan in |- *.
   leibniz (evaluation &c &c' &finite &e) in |- *.
-  match (finite.interior &c &finite) with | not_max _ end.
+  match (finiteness.interior &c &finite) with | not_max _ end.
   ipso (Int64.increment.extensivity (value &c) &not_max).
 Qed.
 
@@ -509,7 +509,7 @@ Proof.
   match &both with | above below end.
   simpl LessThan in &above, &below.
   leibniz (evaluation &c &c' &finite &e) in &below.
-  match (finite.interior &c &finite) with | not_max _ end.
+  match (finiteness.interior &c &finite) with | not_max _ end.
   lemma a : (Int64.to_b_signed (value c) < Int64.to_b_signed (value x))%b_signed.
   {
     ipso
@@ -549,8 +549,8 @@ Proof.
         leibniz &e1 in &e2.
         ipso (disjoin (Option.some.injectivity &e2), _).
       * simpl LessThan in &smaller.
-        match (finite.interior &c1 &finite1) with | not_max1 _ end.
-        match (finite.interior &c2 &finite2) with | not_max2 _ end.
+        match (finiteness.interior &c1 &finite1) with | not_max1 _ end.
+        match (finiteness.interior &c2 &finite2) with | not_max2 _ end.
         lemma s
           : (Int64.to_b_signed (value c1) < Int64.to_b_signed (value c2))%b_signed.
         {
@@ -727,7 +727,7 @@ Proof.
   intros c c' finite e.
   simpl LessThan in |- *.
   leibniz (evaluation &c &c' &finite &e) in |- *.
-  match (finite.interior &c &finite) with | _ not_min end.
+  match (finiteness.interior &c &finite) with | _ not_min end.
   ipso (Int64.decrement.extensivity (value &c) &not_min).
 Qed.
 
@@ -744,7 +744,7 @@ Proof.
   match &both with | above below end.
   simpl LessThan in &above, &below.
   leibniz (evaluation &c &c' &finite &e) in &above.
-  match (finite.interior &c &finite) with | _ not_min end.
+  match (finiteness.interior &c &finite) with | _ not_min end.
   lemma a
     : (Int64.to_b_signed (value c - Int64.One)
        < Int64.to_b_signed (value x))%b_signed.
@@ -786,8 +786,8 @@ Proof.
         leibniz &e1 in &e2.
         ipso (disjoin (Option.some.injectivity &e2), _).
       * simpl LessThan in &smaller.
-        match (finite.interior &c1 &finite1) with | _ not_min1 end.
-        match (finite.interior &c2 &finite2) with | _ not_min2 end.
+        match (finiteness.interior &c1 &finite1) with | _ not_min1 end.
+        match (finiteness.interior &c2 &finite2) with | _ not_min2 end.
         lemma s
           : (Int64.to_b_signed (value c1) < Int64.to_b_signed (value c2))%b_signed.
         {

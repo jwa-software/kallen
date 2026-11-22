@@ -30,6 +30,7 @@ From KAllen Require Import Allen.
 Module Cql. (* Cql *)
 
 Local Open Scope kallen_chronon_scope.
+Local Open Scope kallen_interval_scope.
 
 (* For [a, b] and [c, d]: [b < c]. Unlike the relation of Allen it holds
  * also when the two intervals meet.
@@ -169,8 +170,8 @@ Qed.
 (* before.truth.narrowing *)
 Theorem narrowing
   : forall {x : Interval} {y : Interval} {x' : Interval} {y' : Interval} .
-      Interval.Refines x' x ->
-      Interval.Refines y' y ->
+      x [= x' ->
+      y [= y' ->
       before x y = Kleene3.true ->
       before x' y' = Kleene3.true.
 Proof.
@@ -217,8 +218,8 @@ Theorem narrowing
   : forall {x : Interval} {y : Interval} {x' : Interval} {y' : Interval} .
       Interval.is_valid x' = true ->
       Interval.is_valid y' = true ->
-      Interval.Refines x' x ->
-      Interval.Refines y' y ->
+      x [= x' ->
+      y [= y' ->
       before x y = Kleene3.false ->
       before x' y' = Kleene3.false.
 Proof.
@@ -286,8 +287,8 @@ Qed.
 (* same_or_before.truth.narrowing *)
 Theorem narrowing
   : forall {x : Interval} {y : Interval} {x' : Interval} {y' : Interval} .
-      Interval.Refines x' x ->
-      Interval.Refines y' y ->
+      x [= x' ->
+      y [= y' ->
       same_or_before x y = Kleene3.true ->
       same_or_before x' y' = Kleene3.true.
 Proof.
@@ -335,8 +336,8 @@ Theorem narrowing
   : forall {x : Interval} {y : Interval} {x' : Interval} {y' : Interval} .
       Interval.is_valid x' = true ->
       Interval.is_valid y' = true ->
-      Interval.Refines x' x ->
-      Interval.Refines y' y ->
+      x [= x' ->
+      y [= y' ->
       same_or_before x y = Kleene3.false ->
       same_or_before x' y' = Kleene3.false.
 Proof.
@@ -399,8 +400,8 @@ Qed.
 (* meets_before.truth.narrowing *)
 Theorem narrowing
   : forall {x : Interval} {y : Interval} {x' : Interval} {y' : Interval} .
-      Interval.Refines x' x ->
-      Interval.Refines y' y ->
+      x [= x' ->
+      y [= y' ->
       meets_before x y = Kleene3.true ->
       meets_before x' y' = Kleene3.true.
 Proof.
@@ -438,8 +439,8 @@ Theorem narrowing
   : forall {x : Interval} {y : Interval} {x' : Interval} {y' : Interval} .
       Interval.is_valid x' = true ->
       Interval.is_valid y' = true ->
-      Interval.Refines x' x ->
-      Interval.Refines y' y ->
+      x [= x' ->
+      y [= y' ->
       meets_before x y = Kleene3.false ->
       meets_before x' y' = Kleene3.false.
 Proof.
@@ -501,8 +502,8 @@ Qed.
 (* meets.truth.narrowing *)
 Theorem narrowing
   : forall {x : Interval} {y : Interval} {x' : Interval} {y' : Interval} .
-      Interval.Refines x' x ->
-      Interval.Refines y' y ->
+      x [= x' ->
+      y [= y' ->
       meets x y = Kleene3.true ->
       meets x' y' = Kleene3.true.
 Proof.
@@ -559,8 +560,8 @@ Theorem narrowing
   : forall {x : Interval} {y : Interval} {x' : Interval} {y' : Interval} .
       Interval.is_valid x' = true ->
       Interval.is_valid y' = true ->
-      Interval.Refines x' x ->
-      Interval.Refines y' y ->
+      x [= x' ->
+      y [= y' ->
       meets x y = Kleene3.false ->
       meets x' y' = Kleene3.false.
 Proof.
@@ -646,8 +647,8 @@ Qed.
 (* overlaps.truth.narrowing *)
 Theorem narrowing
   : forall {x : Interval} {y : Interval} {x' : Interval} {y' : Interval} .
-      Interval.Refines x' x ->
-      Interval.Refines y' y ->
+      x [= x' ->
+      y [= y' ->
       overlaps x y = Kleene3.true ->
       overlaps x' y' = Kleene3.true.
 Proof.
@@ -705,8 +706,8 @@ Theorem narrowing
   : forall {x : Interval} {y : Interval} {x' : Interval} {y' : Interval} .
       Interval.is_valid x' = true ->
       Interval.is_valid y' = true ->
-      Interval.Refines x' x ->
-      Interval.Refines y' y ->
+      x [= x' ->
+      y [= y' ->
       overlaps x y = Kleene3.false ->
       overlaps x' y' = Kleene3.false.
 Proof.
@@ -799,8 +800,8 @@ Qed.
 (* overlaps_before.truth.narrowing *)
 Theorem narrowing
   : forall {x : Interval} {y : Interval} {x' : Interval} {y' : Interval} .
-      Interval.Refines x' x ->
-      Interval.Refines y' y ->
+      x [= x' ->
+      y [= y' ->
       overlaps_before x y = Kleene3.true ->
       overlaps_before x' y' = Kleene3.true.
 Proof.
@@ -858,8 +859,8 @@ Theorem narrowing
   : forall {x : Interval} {y : Interval} {x' : Interval} {y' : Interval} .
       Interval.is_valid x' = true ->
       Interval.is_valid y' = true ->
-      Interval.Refines x' x ->
-      Interval.Refines y' y ->
+      x [= x' ->
+      y [= y' ->
       overlaps_before x y = Kleene3.false ->
       overlaps_before x' y' = Kleene3.false.
 Proof.
@@ -953,8 +954,8 @@ Qed.
 (* overlaps_after.truth.narrowing *)
 Theorem narrowing
   : forall {x : Interval} {y : Interval} {x' : Interval} {y' : Interval} .
-      Interval.Refines x' x ->
-      Interval.Refines y' y ->
+      x [= x' ->
+      y [= y' ->
       overlaps_after x y = Kleene3.true ->
       overlaps_after x' y' = Kleene3.true.
 Proof.
@@ -1012,8 +1013,8 @@ Theorem narrowing
   : forall {x : Interval} {y : Interval} {x' : Interval} {y' : Interval} .
       Interval.is_valid x' = true ->
       Interval.is_valid y' = true ->
-      Interval.Refines x' x ->
-      Interval.Refines y' y ->
+      x [= x' ->
+      y [= y' ->
       overlaps_after x y = Kleene3.false ->
       overlaps_after x' y' = Kleene3.false.
 Proof.
@@ -1106,8 +1107,8 @@ Qed.
 (* starts.truth.narrowing *)
 Theorem narrowing
   : forall {x : Interval} {y : Interval} {x' : Interval} {y' : Interval} .
-      Interval.Refines x' x ->
-      Interval.Refines y' y ->
+      x [= x' ->
+      y [= y' ->
       starts x y = Kleene3.true ->
       starts x' y' = Kleene3.true.
 Proof.
@@ -1165,8 +1166,8 @@ Theorem narrowing
   : forall {x : Interval} {y : Interval} {x' : Interval} {y' : Interval} .
       Interval.is_valid x' = true ->
       Interval.is_valid y' = true ->
-      Interval.Refines x' x ->
-      Interval.Refines y' y ->
+      x [= x' ->
+      y [= y' ->
       starts x y = Kleene3.false ->
       starts x' y' = Kleene3.false.
 Proof.
@@ -1258,8 +1259,8 @@ Qed.
 (* ends.truth.narrowing *)
 Theorem narrowing
   : forall {x : Interval} {y : Interval} {x' : Interval} {y' : Interval} .
-      Interval.Refines x' x ->
-      Interval.Refines y' y ->
+      x [= x' ->
+      y [= y' ->
       ends x y = Kleene3.true ->
       ends x' y' = Kleene3.true.
 Proof.
@@ -1317,8 +1318,8 @@ Theorem narrowing
   : forall {x : Interval} {y : Interval} {x' : Interval} {y' : Interval} .
       Interval.is_valid x' = true ->
       Interval.is_valid y' = true ->
-      Interval.Refines x' x ->
-      Interval.Refines y' y ->
+      x [= x' ->
+      y [= y' ->
       ends x y = Kleene3.false ->
       ends x' y' = Kleene3.false.
 Proof.
@@ -1410,8 +1411,8 @@ Qed.
 (* includes.truth.narrowing *)
 Theorem narrowing
   : forall {x : Interval} {y : Interval} {x' : Interval} {y' : Interval} .
-      Interval.Refines x' x ->
-      Interval.Refines y' y ->
+      x [= x' ->
+      y [= y' ->
       includes x y = Kleene3.true ->
       includes x' y' = Kleene3.true.
 Proof.
@@ -1469,8 +1470,8 @@ Theorem narrowing
   : forall {x : Interval} {y : Interval} {x' : Interval} {y' : Interval} .
       Interval.is_valid x' = true ->
       Interval.is_valid y' = true ->
-      Interval.Refines x' x ->
-      Interval.Refines y' y ->
+      x [= x' ->
+      y [= y' ->
       includes x y = Kleene3.false ->
       includes x' y' = Kleene3.false.
 Proof.
@@ -1568,8 +1569,8 @@ Qed.
 (* properly_includes.truth.narrowing *)
 Theorem narrowing
   : forall {x : Interval} {y : Interval} {x' : Interval} {y' : Interval} .
-      Interval.Refines x' x ->
-      Interval.Refines y' y ->
+      x [= x' ->
+      y [= y' ->
       properly_includes x y = Kleene3.true ->
       properly_includes x' y' = Kleene3.true.
 Proof.
@@ -1650,8 +1651,8 @@ Theorem narrowing
   : forall {x : Interval} {y : Interval} {x' : Interval} {y' : Interval} .
       Interval.is_valid x' = true ->
       Interval.is_valid y' = true ->
-      Interval.Refines x' x ->
-      Interval.Refines y' y ->
+      x [= x' ->
+      y [= y' ->
       properly_includes x y = Kleene3.false ->
       properly_includes x' y' = Kleene3.false.
 Proof.

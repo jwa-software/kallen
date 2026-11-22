@@ -30,6 +30,7 @@ From KAllen Require Import Interval.
 Module Allen. (* Allen *)
 
 Local Open Scope kallen_chronon_scope.
+Local Open Scope kallen_interval_scope.
 
 (* For [a, b] and [c, d], with [s] the next chronon: [s b < c]. *)
 (* [Interval -> Interval -> Kleene3] *)
@@ -153,8 +154,8 @@ Qed.
 (* before.truth.narrowing *)
 Theorem narrowing
   : forall {x : Interval} {y : Interval} {x' : Interval} {y' : Interval} .
-      Interval.Refines x' x ->
-      Interval.Refines y' y ->
+      x [= x' ->
+      y [= y' ->
       before x y = Kleene3.true ->
       before x' y' = Kleene3.true.
 Proof.
@@ -210,8 +211,8 @@ Theorem narrowing
   : forall {x : Interval} {y : Interval} {x' : Interval} {y' : Interval} .
       Interval.is_valid x' = true ->
       Interval.is_valid y' = true ->
-      Interval.Refines x' x ->
-      Interval.Refines y' y ->
+      x [= x' ->
+      y [= y' ->
       before x y = Kleene3.false ->
       before x' y' = Kleene3.false.
 Proof.
@@ -295,8 +296,8 @@ Qed.
 (* meets.truth.narrowing *)
 Theorem narrowing
   : forall {x : Interval} {y : Interval} {x' : Interval} {y' : Interval} .
-      Interval.Refines x' x ->
-      Interval.Refines y' y ->
+      x [= x' ->
+      y [= y' ->
       meets x y = Kleene3.true ->
       meets x' y' = Kleene3.true.
 Proof.
@@ -363,8 +364,8 @@ Theorem narrowing
   : forall {x : Interval} {y : Interval} {x' : Interval} {y' : Interval} .
       Interval.is_valid x' = true ->
       Interval.is_valid y' = true ->
-      Interval.Refines x' x ->
-      Interval.Refines y' y ->
+      x [= x' ->
+      y [= y' ->
       meets x y = Kleene3.false ->
       meets x' y' = Kleene3.false.
 Proof.
@@ -471,8 +472,8 @@ Qed.
 (* overlaps.truth.narrowing *)
 Theorem narrowing
   : forall {x : Interval} {y : Interval} {x' : Interval} {y' : Interval} .
-      Interval.Refines x' x ->
-      Interval.Refines y' y ->
+      x [= x' ->
+      y [= y' ->
       overlaps x y = Kleene3.true ->
       overlaps x' y' = Kleene3.true.
 Proof.
@@ -538,8 +539,8 @@ Theorem narrowing
   : forall {x : Interval} {y : Interval} {x' : Interval} {y' : Interval} .
       Interval.is_valid x' = true ->
       Interval.is_valid y' = true ->
-      Interval.Refines x' x ->
-      Interval.Refines y' y ->
+      x [= x' ->
+      y [= y' ->
       overlaps x y = Kleene3.false ->
       overlaps x' y' = Kleene3.false.
 Proof.
@@ -665,8 +666,8 @@ Qed.
 (* starts.truth.narrowing *)
 Theorem narrowing
   : forall {x : Interval} {y : Interval} {x' : Interval} {y' : Interval} .
-      Interval.Refines x' x ->
-      Interval.Refines y' y ->
+      x [= x' ->
+      y [= y' ->
       starts x y = Kleene3.true ->
       starts x' y' = Kleene3.true.
 Proof.
@@ -724,8 +725,8 @@ Theorem narrowing
   : forall {x : Interval} {y : Interval} {x' : Interval} {y' : Interval} .
       Interval.is_valid x' = true ->
       Interval.is_valid y' = true ->
-      Interval.Refines x' x ->
-      Interval.Refines y' y ->
+      x [= x' ->
+      y [= y' ->
       starts x y = Kleene3.false ->
       starts x' y' = Kleene3.false.
 Proof.
@@ -817,8 +818,8 @@ Qed.
 (* during.truth.narrowing *)
 Theorem narrowing
   : forall {x : Interval} {y : Interval} {x' : Interval} {y' : Interval} .
-      Interval.Refines x' x ->
-      Interval.Refines y' y ->
+      x [= x' ->
+      y [= y' ->
       during x y = Kleene3.true ->
       during x' y' = Kleene3.true.
 Proof.
@@ -876,8 +877,8 @@ Theorem narrowing
   : forall {x : Interval} {y : Interval} {x' : Interval} {y' : Interval} .
       Interval.is_valid x' = true ->
       Interval.is_valid y' = true ->
-      Interval.Refines x' x ->
-      Interval.Refines y' y ->
+      x [= x' ->
+      y [= y' ->
       during x y = Kleene3.false ->
       during x' y' = Kleene3.false.
 Proof.
@@ -969,8 +970,8 @@ Qed.
 (* finishes.truth.narrowing *)
 Theorem narrowing
   : forall {x : Interval} {y : Interval} {x' : Interval} {y' : Interval} .
-      Interval.Refines x' x ->
-      Interval.Refines y' y ->
+      x [= x' ->
+      y [= y' ->
       finishes x y = Kleene3.true ->
       finishes x' y' = Kleene3.true.
 Proof.
@@ -1028,8 +1029,8 @@ Theorem narrowing
   : forall {x : Interval} {y : Interval} {x' : Interval} {y' : Interval} .
       Interval.is_valid x' = true ->
       Interval.is_valid y' = true ->
-      Interval.Refines x' x ->
-      Interval.Refines y' y ->
+      x [= x' ->
+      y [= y' ->
       finishes x y = Kleene3.false ->
       finishes x' y' = Kleene3.false.
 Proof.
@@ -1121,8 +1122,8 @@ Qed.
 (* equals.truth.narrowing *)
 Theorem narrowing
   : forall {x : Interval} {y : Interval} {x' : Interval} {y' : Interval} .
-      Interval.Refines x' x ->
-      Interval.Refines y' y ->
+      x [= x' ->
+      y [= y' ->
       equals x y = Kleene3.true ->
       equals x' y' = Kleene3.true.
 Proof.
@@ -1180,8 +1181,8 @@ Theorem narrowing
   : forall {x : Interval} {y : Interval} {x' : Interval} {y' : Interval} .
       Interval.is_valid x' = true ->
       Interval.is_valid y' = true ->
-      Interval.Refines x' x ->
-      Interval.Refines y' y ->
+      x [= x' ->
+      y [= y' ->
       equals x y = Kleene3.false ->
       equals x' y' = Kleene3.false.
 Proof.
@@ -1539,7 +1540,7 @@ Definition comparison_classification :=
  * exclude each other.
  *)
 (* [Comparison -> Comparison -> Comparison -> Comparison -> Comparison -> Comparison -> Bool] *)
-Definition is_possible :=
+Definition is_feasible :=
   fun (p1 : Comparison) (p2 : Comparison) (p3 : Comparison)
       (p4 : Comparison) (p5 : Comparison) (p6 : Comparison) .
   ((((is_lt p3 || Bool.negate (is_lt p5)) && (is_lt p4 || Bool.negate (is_lt p6)))
@@ -1616,7 +1617,7 @@ End transposition. (* transposition *)
 
 Module comparison. (* comparison *)
 
-(* Among possible outcomes, a relation holds exactly when it is the one they
+(* Among feasible outcomes, a relation holds exactly when it is the one they
  * name. The statement is one Boolean equation, so each of the 729
  * combinations of outcomes, for each of the 13 relations, is settled by
  * computation.
@@ -1626,7 +1627,7 @@ Theorem agreement
   : forall (r : Relation)
            (p1 : Comparison) (p2 : Comparison) (p3 : Comparison)
            (p4 : Comparison) (p5 : Comparison) (p6 : Comparison) .
-      (is_possible p1 p2 p3 p4 p5 p6
+      (is_feasible p1 p2 p3 p4 p5 p6
        && (comparison_test r p1 p2 p3 p4 p5 p6
            ^^ Relation.is_equal r (comparison_classification p1 p2 p3 p4 p5 p6)))%bool
       = false.
@@ -1642,13 +1643,13 @@ Proof.
     ipso (Identity.reflexivity _).
 Qed.
 
-(* The outcomes of two intervals whose ends are in order are possible. *)
-(* comparison.possibility *)
-Theorem possibility
+(* The outcomes of two intervals whose ends are in order are feasible. *)
+(* comparison.feasibility *)
+Theorem feasibility
   : forall (a : Chronon) (b : Chronon) (c : Chronon) (d : Chronon) .
       a <= b ->
       c <= d ->
-      is_possible
+      is_feasible
         (Chronon.compare a c)
         (Chronon.compare b d)
         (Chronon.compare b c)
@@ -1867,7 +1868,7 @@ Proof.
       (Chronon.compare &d &a)
       (Chronon.compare (Chronon.saturating_successor &b) &c)
       (Chronon.compare (Chronon.saturating_successor &d) &a).
-  leibniz (comparison.possibility &a &b &c &d &ab &cd) in &k.
+  leibniz (comparison.feasibility &a &b &c &d &ab &cd) in &k.
   lemma agree
     : comparison_test
         r
@@ -1951,8 +1952,8 @@ Module truth. (* holding.truth *)
 Theorem narrowing
   : forall (r : Relation)
            {x : Interval} {y : Interval} {x' : Interval} {y' : Interval} .
-      Interval.Refines x' x ->
-      Interval.Refines y' y ->
+      x [= x' ->
+      y [= y' ->
       holds r x y = Kleene3.true ->
       holds r x' y' = Kleene3.true.
 Proof.
@@ -2041,8 +2042,8 @@ Theorem narrowing
            {x : Interval} {y : Interval} {x' : Interval} {y' : Interval} .
       Interval.is_valid x' = true ->
       Interval.is_valid y' = true ->
-      Interval.Refines x' x ->
-      Interval.Refines y' y ->
+      x [= x' ->
+      y [= y' ->
       holds r x y = Kleene3.false ->
       holds r x' y' = Kleene3.false.
 Proof.

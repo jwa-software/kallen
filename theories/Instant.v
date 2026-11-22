@@ -12,6 +12,13 @@ From JW Require Import Tactics.Equation.
 From JW Require Import Tactics.Modus.
 From KAllen Require Import Chronon.
 
+Declare Scope kallen_instant_scope.
+Delimit Scope kallen_instant_scope with instant.
+
+(* The mirror image of [[=], with the better known value on the left. *)
+Reserved Notation "x =] y"
+  (at level 70, no associativity).
+
 (* An instant is a time point that is known only up to a range: the earliest
  * and the latest chronon it can be. A comparison of two instants answers in
  * three values, and it is [unknown] when the two ranges do not decide it.
@@ -64,6 +71,17 @@ Definition Completion := fun (i : Instant) (c : Chronon) .
 (* [Instant -> Instant -> Prop] *)
 Definition Refines := fun (i1 : Instant) (i2 : Instant) .
   earliest i2 <= earliest i1 /\ latest i1 <= latest i2.
+
+(* The order of information, as [Kleene3] writes it for an answer: [i1 [= i2]
+ * says that [i1] is known no better than [i2], which is that [i2] refines
+ * [i1].
+ *)
+Notation "i1 [= i2" := (Refines i2 i1) (only parsing)
+  : kallen_instant_scope.
+Notation "i1 =] i2" := (Refines i1 i2) (only parsing)
+  : kallen_instant_scope.
+
+Local Open Scope kallen_instant_scope.
 
 (* The three comparisons follow the rules that CQL gives for two
  * uncertainties. Each tests first for [Kleene3.true], then for
@@ -136,6 +154,22 @@ Definition saturating_successor := fun (i : Instant) .
     (Chronon.saturating_successor (earliest i))
     (Chronon.saturating_successor (latest i)).
 
+(* The least range that holds both ranges. *)
+(* [Instant -> Instant -> Instant] *)
+Definition span := fun (i1 : Instant) (i2 : Instant) .
+  Instant.introduction
+    (Comparable.min Chronon.compare (earliest i1) (earliest i2))
+    (Comparable.max Chronon.compare (latest i1) (latest i2)).
+
+(* The part that both ranges share. When they share no chronon the result
+ * has its earliest chronon after its latest, and is not valid.
+ *)
+(* [Instant -> Instant -> Instant] *)
+Definition intersection := fun (i1 : Instant) (i2 : Instant) .
+  Instant.introduction
+    (Comparable.max Chronon.compare (earliest i1) (earliest i2))
+    (Comparable.min Chronon.compare (latest i1) (latest i2)).
+
 Module succession. (* succession *)
 
 (* succession.validity *)
@@ -200,7 +234,7 @@ Qed.
 (* succession.saturating.refinement *)
 Theorem refinement
   : forall (i1 : Instant) (i2 : Instant) .
-      Refines i1 i2 -> Refines (saturating_successor i1) (saturating_successor i2).
+      i2 [= i1 -> saturating_successor i2 [= saturating_successor i1.
 Proof.
   intros i1 i2 r.
   simpl Refines in &r |- *.
@@ -246,7 +280,7 @@ End precession. (* precession *)
 Module refinement. (* refinement *)
 
 (* refinement.reflexivity *)
-Theorem reflexivity : forall (i : Instant) . Refines i i.
+Theorem reflexivity : forall (i : Instant) . i [= i.
 Proof.
   intro i.
   simpl Refines in |- *.
@@ -259,7 +293,7 @@ Qed.
 (* refinement.transitivity *)
 Theorem transitivity
   : forall {i1 : Instant} {i2 : Instant} {i3 : Instant} .
-      Refines i1 i2 -> Refines i2 i3 -> Refines i1 i3.
+      i1 [= i2 -> i2 [= i3 -> i1 [= i3.
 Proof.
   intros i1 i2 i3 h k.
   simpl Refines in &h, &k |- *.
@@ -267,11 +301,83 @@ Proof.
   match &k with | lower2 upper2 end.
   ipso
     (conjoin
-      (Comparable.order.transitivity _ _ _ &lower2 &lower1),
-      (Comparable.order.transitivity _ _ _ &upper1 &upper2)).
+      (Comparable.order.transitivity _ _ _ &lower1 &lower2),
+      (Comparable.order.transitivity _ _ _ &upper2 &upper1)).
 Qed.
 
 End refinement. (* refinement *)
+
+Module span. (* span *)
+
+Module left. (* span.left *)
+
+(* span.left.refinement *)
+Theorem refinement
+  : forall (i1 : Instant) (i2 : Instant) . span i1 i2 [= i1.
+Proof.
+  intros i1 i2.
+  simpl Refines in |- *.
+  ipso
+    (conjoin
+      (Comparable.minimum.left.projection (earliest &i1) (earliest &i2)),
+      (Comparable.maximum.left.injection (latest &i1) (latest &i2))).
+Qed.
+
+End left. (* span.left *)
+
+Module right. (* span.right *)
+
+(* span.right.refinement *)
+Theorem refinement
+  : forall (i1 : Instant) (i2 : Instant) . span i1 i2 [= i2.
+Proof.
+  intros i1 i2.
+  simpl Refines in |- *.
+  ipso
+    (conjoin
+      (Comparable.minimum.right.projection (earliest &i1) (earliest &i2)),
+      (Comparable.maximum.right.injection (latest &i1) (latest &i2))).
+Qed.
+
+End right. (* span.right *)
+
+End span. (* span *)
+
+Module intersection. (* intersection *)
+
+Module left. (* intersection.left *)
+
+(* intersection.left.refinement *)
+Theorem refinement
+  : forall (i1 : Instant) (i2 : Instant) . i1 [= intersection i1 i2.
+Proof.
+  intros i1 i2.
+  simpl Refines in |- *.
+  ipso
+    (conjoin
+      (Comparable.maximum.left.injection (earliest &i1) (earliest &i2)),
+      (Comparable.minimum.left.projection (latest &i1) (latest &i2))).
+Qed.
+
+End left. (* intersection.left *)
+
+Module right. (* intersection.right *)
+
+(* intersection.right.refinement *)
+Theorem refinement
+  : forall (i1 : Instant) (i2 : Instant) . i2 [= intersection i1 i2.
+Proof.
+  intros i1 i2.
+  simpl Refines in |- *.
+  ipso
+    (conjoin
+      (Comparable.maximum.right.injection (earliest &i1) (earliest &i2)),
+      (Comparable.minimum.right.projection (latest &i1) (latest &i2))).
+Qed.
+
+End right. (* intersection.right *)
+
+End intersection. (* intersection *)
 
 Module completion. (* completion *)
 
@@ -382,8 +488,8 @@ Qed.
 (* lt.truth.narrowing *)
 Theorem narrowing
   : forall {i1 : Instant} {i2 : Instant} {j1 : Instant} {j2 : Instant} .
-      Refines j1 i1 ->
-      Refines j2 i2 ->
+      i1 [= j1 ->
+      i2 [= j2 ->
       lt i1 i2 = Kleene3.true ->
       lt j1 j2 = Kleene3.true.
 Proof.
@@ -598,8 +704,8 @@ Theorem narrowing
   : forall {i1 : Instant} {i2 : Instant} {j1 : Instant} {j2 : Instant} .
       is_valid j1 = true ->
       is_valid j2 = true ->
-      Refines j1 i1 ->
-      Refines j2 i2 ->
+      i1 [= j1 ->
+      i2 [= j2 ->
       lt i1 i2 = Kleene3.false ->
       lt j1 j2 = Kleene3.false.
 Proof.
@@ -759,8 +865,8 @@ Qed.
 (* le.truth.narrowing *)
 Theorem narrowing
   : forall {i1 : Instant} {i2 : Instant} {j1 : Instant} {j2 : Instant} .
-      Refines j1 i1 ->
-      Refines j2 i2 ->
+      i1 [= j1 ->
+      i2 [= j2 ->
       le i1 i2 = Kleene3.true ->
       le j1 j2 = Kleene3.true.
 Proof.
@@ -926,8 +1032,8 @@ Theorem narrowing
   : forall {i1 : Instant} {i2 : Instant} {j1 : Instant} {j2 : Instant} .
       is_valid j1 = true ->
       is_valid j2 = true ->
-      Refines j1 i1 ->
-      Refines j2 i2 ->
+      i1 [= j1 ->
+      i2 [= j2 ->
       le i1 i2 = Kleene3.false ->
       le j1 j2 = Kleene3.false.
 Proof.
@@ -1094,8 +1200,8 @@ Qed.
 (* eq.truth.narrowing *)
 Theorem narrowing
   : forall {i1 : Instant} {i2 : Instant} {j1 : Instant} {j2 : Instant} .
-      Refines j1 i1 ->
-      Refines j2 i2 ->
+      i1 [= j1 ->
+      i2 [= j2 ->
       eq i1 i2 = Kleene3.true ->
       eq j1 j2 = Kleene3.true.
 Proof.
@@ -1282,8 +1388,8 @@ Theorem narrowing
   : forall {i1 : Instant} {i2 : Instant} {j1 : Instant} {j2 : Instant} .
       is_valid j1 = true ->
       is_valid j2 = true ->
-      Refines j1 i1 ->
-      Refines j2 i2 ->
+      i1 [= j1 ->
+      i2 [= j2 ->
       eq i1 i2 = Kleene3.false ->
       eq j1 j2 = Kleene3.false.
 Proof.
@@ -1350,3 +1456,5 @@ End eq. (* eq *)
 End Instant. (* Instant *)
 
 Abbreviation Instant := Instant.T.
+
+Export (notations) Instant.

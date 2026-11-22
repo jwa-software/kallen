@@ -1,0 +1,130 @@
+true
+false
+true
+true
+false
+true
+true
+false
+true
+true
+false
+true
+true
+false
+true
+true
+false
+true
+true
+false
+true
+false
+false
+true
+false
+false
+true
+false
+true
+true
+unknown
+false
+false
+unknown
+false
+false
+false
+unknown
+unknown
+false
+false
+false
+false
+true
+false
+true
+false
+false
+false
+false
+true
+true
+true
+false
+true
+false
+false
+false
+false
+false
+false
+true
+false
+false
+false
+false
+false
+false
+false
+false
+false
+false
+false
+false
+false
+before
+meets
+overlaps
+starts
+during
+finishes
+equals
+before
+meets
+starts
+after
+met_by
+overlapped_by
+started_by
+contains
+finished_by
+1 2 3 6 2 2 4 5
+1 2 2 6 2 1 4 3
+true
+false
+true
+true
+true
+false
+true
+true
+6 6 8 8
+none
+5 5 5 5
+none
+5 9 5 7
+2 5 2 3
+none
+820533600000000 852069599999999
+830901600000000 833579999999999
+832543200000000 832629599999999
+832590000000000 832593599999999
+832592700000000 832592759999999
+832592710000000 832592710999999
+832592710123000 832592710123999
+832592710123456 832592710123456
+-3600000000 82799999999
+760078800000000 762584399999999
+-63082281600000000 -63050745600000001
+252455615999999999 252455615999999999
+none
+none
+none
+none
+none
+none
+error: not a relation: within
+error: not a chronon: 1000000000000000001
+error: not a question
+error: not a number: x

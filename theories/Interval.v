@@ -15,6 +15,9 @@ From JW Require Import Tactics.Witness.
 From KAllen Require Import Chronon.
 From KAllen Require Import Instant.
 
+Declare Scope kallen_interval_scope.
+Delimit Scope kallen_interval_scope with interval.
+
 (* An interval is two instants, its lower end and its upper end, and both ends
  * belong to it. Each end is known only up to a range, so the interval stands
  * for every pair of chronons, one from each end, with the first not after
@@ -72,8 +75,35 @@ Definition World := fun (i : Interval) (c1 : Chronon) (c2 : Chronon) .
  *)
 (* [Interval -> Interval -> Prop] *)
 Definition Refines := fun (i1 : Interval) (i2 : Interval) .
-  Instant.Refines (lower_end i1) (lower_end i2)
-  /\ Instant.Refines (upper_end i1) (upper_end i2).
+  (lower_end i2 [= lower_end i1)%instant /\ (upper_end i2 [= upper_end i1)%instant.
+
+(* The order of information on intervals: [i1 [= i2] says that [i2] refines
+ * [i1].
+ *)
+Notation "i1 [= i2" := (Refines i2 i1) (only parsing)
+  : kallen_interval_scope.
+Notation "i1 =] i2" := (Refines i1 i2) (only parsing)
+  : kallen_interval_scope.
+
+Local Open Scope kallen_interval_scope.
+
+(* The span of the lower ends, then the span of the upper ends: the least
+ * interval, end by end, that both intervals refine.
+ *)
+(* [Interval -> Interval -> Interval] *)
+Definition span := fun (i1 : Interval) (i2 : Interval) .
+  Interval.introduction
+    (Instant.span (lower_end i1) (lower_end i2))
+    (Instant.span (upper_end i1) (upper_end i2)).
+
+(* The intersection of the lower ends, then that of the upper ends. An end
+ * of the result is not valid when the two ends share no chronon.
+ *)
+(* [Interval -> Interval -> Interval] *)
+Definition intersection := fun (i1 : Interval) (i2 : Interval) .
+  Interval.introduction
+    (Instant.intersection (lower_end i1) (lower_end i2))
+    (Instant.intersection (upper_end i1) (upper_end i2)).
 
 (* Whether an end, as it is written, belongs to the interval. *)
 Inductive Bound : Type :=
@@ -122,7 +152,7 @@ Definition make := fun (b1 : Bound) (i1 : Instant) (i2 : Instant) (b2 : Bound) .
 Module refinement. (* refinement *)
 
 (* refinement.reflexivity *)
-Theorem reflexivity : forall (i : Interval) . Refines i i.
+Theorem reflexivity : forall (i : Interval) . i [= i.
 Proof.
   intro i.
   simpl Refines in |- *.
@@ -135,7 +165,7 @@ Qed.
 (* refinement.transitivity *)
 Theorem transitivity
   : forall {i1 : Interval} {i2 : Interval} {i3 : Interval} .
-      Refines i1 i2 -> Refines i2 i3 -> Refines i1 i3.
+      i1 [= i2 -> i2 [= i3 -> i1 [= i3.
 Proof.
   intros i1 i2 i3 h k.
   simpl Refines in &h, &k |- *.
@@ -149,6 +179,78 @@ Qed.
 
 End refinement. (* refinement *)
 
+Module span. (* span *)
+
+Module left. (* span.left *)
+
+(* span.left.refinement *)
+Theorem refinement
+  : forall (i1 : Interval) (i2 : Interval) . span i1 i2 [= i1.
+Proof.
+  intros i1 i2.
+  simpl Refines in |- *.
+  ipso
+    (conjoin
+      (Instant.span.left.refinement (lower_end &i1) (lower_end &i2)),
+      (Instant.span.left.refinement (upper_end &i1) (upper_end &i2))).
+Qed.
+
+End left. (* span.left *)
+
+Module right. (* span.right *)
+
+(* span.right.refinement *)
+Theorem refinement
+  : forall (i1 : Interval) (i2 : Interval) . span i1 i2 [= i2.
+Proof.
+  intros i1 i2.
+  simpl Refines in |- *.
+  ipso
+    (conjoin
+      (Instant.span.right.refinement (lower_end &i1) (lower_end &i2)),
+      (Instant.span.right.refinement (upper_end &i1) (upper_end &i2))).
+Qed.
+
+End right. (* span.right *)
+
+End span. (* span *)
+
+Module intersection. (* intersection *)
+
+Module left. (* intersection.left *)
+
+(* intersection.left.refinement *)
+Theorem refinement
+  : forall (i1 : Interval) (i2 : Interval) . i1 [= intersection i1 i2.
+Proof.
+  intros i1 i2.
+  simpl Refines in |- *.
+  ipso
+    (conjoin
+      (Instant.intersection.left.refinement (lower_end &i1) (lower_end &i2)),
+      (Instant.intersection.left.refinement (upper_end &i1) (upper_end &i2))).
+Qed.
+
+End left. (* intersection.left *)
+
+Module right. (* intersection.right *)
+
+(* intersection.right.refinement *)
+Theorem refinement
+  : forall (i1 : Interval) (i2 : Interval) . i2 [= intersection i1 i2.
+Proof.
+  intros i1 i2.
+  simpl Refines in |- *.
+  ipso
+    (conjoin
+      (Instant.intersection.right.refinement (lower_end &i1) (lower_end &i2)),
+      (Instant.intersection.right.refinement (upper_end &i1) (upper_end &i2))).
+Qed.
+
+End right. (* intersection.right *)
+
+End intersection. (* intersection *)
+
 Module world. (* world *)
 
 (* A world, taken as an interval with determinate ends, refines the interval:
@@ -157,7 +259,7 @@ Module world. (* world *)
 (* world.refinement *)
 Theorem refinement
   : forall (i : Interval) (c1 : Chronon) (c2 : Chronon) .
-      World i c1 c2 -> Refines (determinate c1 c2) i.
+      World i c1 c2 -> i [= determinate c1 c2.
 Proof.
   intros i c1 c2 w.
   simpl World in &w.
@@ -345,3 +447,5 @@ End construction. (* construction *)
 End Interval. (* Interval *)
 
 Abbreviation Interval := Interval.T.
+
+Export (notations) Interval.

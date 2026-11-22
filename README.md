@@ -8,7 +8,11 @@ Mechanically Verified Kleene-Allen Interval Arithmetic for High-Throughput Clini
 
 ## Building
 
-The proofs are checked by **Rocq 9.3** on the library [JW](https://github.com/jwa-software/JW), and built with dune; the crates are built by **Rust 1.100**, which `rust-toolchain.toml` pins. With `opam` installed and a switch active, and `rustup` installed:
+The proofs are checked by **Rocq 9.3** on the library [JW](https://github.com/jwa-software/JW), and built with dune; the crates are built by **Rust 1.100**, which `rust-toolchain.toml` pins.
+
+The extension is built with `cargo-pgrx` 0.20.0 against PostgreSQL 18, and tested on 18.7: `cargo install --locked cargo-pgrx --version 0.20.0`, then `cargo pgrx init --pg18 download`.
+
+With `opam` installed and a switch active, and `rustup` installed:
 
 ```
 make deps    # install Rocq, JW at the commit this repository names, and ocamlformat
@@ -19,9 +23,12 @@ make lint    # run clippy on the crates and check the opam file
 
 The Rocq and OCaml commands run under `opam exec --`, so the tools of the active switch are the ones used. The `Makefile` lists the other targets.
 
+To try the type, `cargo pgrx run --package pg-kallen pg18` installs the extension into the PostgreSQL that `cargo pgrx init` built and opens `psql`; then `CREATE EXTENSION pg_kallen;` and `SELECT '[1..3, 5..7]'::kallen_interval;`.
+
 ## Layout
 
 - `theories/` -- the definitions and their proofs: the chronon and the instant, the reading of a partial date-time, the interval, the 13 relations of Allen, the interval operators of CQL, and the key of a search tree over intervals.
 - `oracle/` -- the code extracted from the proofs, as a program that reads one question a line and writes the answer.
 - `crates/kallen-core/` -- the same definitions in Rust, `no_std` and with no dependency, under the same names. It is tested on the fixtures of the oracle, and compared with the oracle itself on generated questions.
+- `crates/pg-kallen/` -- the PostgreSQL extension `pg_kallen`: the type `kallen_interval`, an interval stored in 32 bytes. Its tests run inside a PostgreSQL server.
 - `oracle/fixtures/` -- the questions and the expected answers of the oracle's test. `oracle/generate_fixtures.py` writes them from models that share no code with the oracle; the build does not run it.

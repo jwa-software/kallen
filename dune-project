@@ -19,5 +19,6 @@
   "KAllen formalises time points that are known only up to a range, and the thirteen interval relations of Allen over them, with answers in the strong three-valued logic of Kleene. It is built on the JW library.")
  (depends
   (rocq-core (and (>= 9.3) (< 9.4)))
-  (JW (>= 0.1.0)))
+  (JW (>= 0.1.0))
+  (ocamlformat (and :with-dev-setup (= 0.29.0))))
  (tags (rocq "logpath:KAllen")))

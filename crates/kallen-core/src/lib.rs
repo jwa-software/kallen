@@ -7,10 +7,12 @@
 //! Each module is the counterpart of the file of the same name in
 //! `theories/`, where the definitions are stated in Rocq and their laws are
 //! proved. The names are the same, so that a function here can be read
-//! beside the definition it follows. The one exception is [`date`], whose
-//! counterpart is the calendar of the library that `theories/` builds on.
-//! Nothing here is proved: the crate is tested against the oracle, the
-//! program extracted from those proofs.
+//! beside the definition it follows. There are two exceptions: [`date`],
+//! whose counterpart is the calendar of the library that `theories/` builds
+//! on, and [`literal`], the text that stands for a value, which `theories/`
+//! does not have. Nothing here is proved: the crate is tested against the
+//! oracle, the program extracted from those proofs, and [`literal`], about
+//! which the oracle says nothing, by a test of its own.
 //!
 //! The crate has no dependency and needs neither an allocator nor an
 //! operating system.
@@ -27,6 +29,7 @@ pub mod index;
 pub mod instant;
 pub mod interval;
 pub mod kleene3;
+pub mod literal;
 pub mod partial_date_time;
 pub mod precision;
 pub mod time;

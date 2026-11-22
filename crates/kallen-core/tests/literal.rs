@@ -2,7 +2,8 @@
 // SPDX-License-Identifier: MIT
 
 //! The literal of an interval is read as it is written, and a written
-//! literal is read back as the same chronons.
+//! literal is read back as the same chronons; the same for a relation and
+//! for a query.
 //!
 //! The oracle has no literals, so these tests stand alone. An interval has
 //! no `==`; two intervals are compared here chronon by chronon, with
@@ -12,7 +13,7 @@ use kallen_core::chronon::{
     MAX_VALUE, MIN_VALUE, NEGATIVE_INFINITY_VALUE, POSITIVE_INFINITY_VALUE,
 };
 use kallen_core::literal::{self, ReadError};
-use kallen_core::{Chronon, Instant, Interval};
+use kallen_core::{Chronon, Instant, Interval, Relation};
 
 /// The four chronons of an interval.
 ///
@@ -183,6 +184,64 @@ fn a_text_that_is_no_literal_is_refused() {
     ];
     for (literal, expected) in cases {
         let read = literal::read_interval(literal).map(chronons);
+        assert_eq!(read, Err(expected), "{literal}");
+    }
+}
+
+/// Each of the 13 relations has a number and a name, and both lead back to
+/// it.
+#[test]
+fn a_relation_is_read_back_from_its_number_and_from_its_name() {
+    for number in 0..13 {
+        let relation = Relation::from_number(number).expect("a relation");
+        assert_eq!(relation.number(), number);
+
+        let mut name = String::new();
+        literal::write_relation(relation, &mut name).expect("a string takes any text");
+        assert_eq!(literal::read_relation(&name), Ok(relation), "{name}");
+    }
+    assert_eq!(Relation::from_number(13), None);
+    assert_eq!(literal::read_relation("within"), Err(ReadError::Form));
+    assert_eq!(literal::read_relation("Before"), Err(ReadError::Form));
+    assert_eq!(literal::read_relation(""), Err(ReadError::Form));
+}
+
+/// A query is a relation and an interval, read and written as the two are.
+#[test]
+fn a_query_is_read_as_it_is_written() {
+    let cases = [
+        ("before [1..3, 5..7]", "before [1..3, 5..7]"),
+        ("  during   (1, 5)  ", "during [2, 4]"),
+        ("overlapped_by[1,5]", "overlapped_by [1, 5]"),
+        (
+            "finished_by [-infinity, infinity]",
+            "finished_by [-infinity, infinity]",
+        ),
+    ];
+    for (literal, expected) in cases {
+        let (relation, interval) = literal::read_query(literal).expect(literal);
+        let mut text = String::new();
+        literal::write_query(relation, interval, &mut text).expect("a string takes any text");
+        assert_eq!(text, expected, "{literal}");
+    }
+}
+
+/// A query is refused for its relation or for its interval.
+#[test]
+fn a_text_that_is_no_query_is_refused() {
+    let cases = [
+        ("", ReadError::Form),
+        ("before", ReadError::Form),
+        ("[1, 5]", ReadError::Form),
+        ("within [1, 5]", ReadError::Form),
+        ("before after [1, 5]", ReadError::Form),
+        ("before [1, 5", ReadError::Form),
+        ("before [1, 1000000000000000001]", ReadError::Range),
+        ("before [5, 1]", ReadError::Validity),
+    ];
+    for (literal, expected) in cases {
+        let read =
+            literal::read_query(literal).map(|(relation, interval)| (relation, chronons(interval)));
         assert_eq!(read, Err(expected), "{literal}");
     }
 }

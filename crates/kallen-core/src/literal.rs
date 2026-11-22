@@ -1,10 +1,13 @@
 // SPDX-FileCopyrightText: Junzhe Wang <research@junzhewang.de>
 // SPDX-License-Identifier: MIT
 
-//! The literal of a chronon, of an instant and of an interval: the text that
-//! stands for the value.
+//! The literal of a chronon, of an instant, of an interval, of a relation
+//! and of a query: the text that stands for the value.
 //!
 //! ```text
+//! query     before [1..3, 5..7]    a relation, then the interval it is
+//!                                  read to
+//! relation  before          the name of its function in `allen`
 //! interval  [1..3, 5..7]    the lower end, a comma, the upper end
 //! instant   1..3            the earliest chronon, two dots, the latest
 //!           5               a determinate instant: one chronon
@@ -22,10 +25,15 @@
 //! [`Interval::make`]. Writing always writes closed ends, the form in which
 //! [`Interval`] holds them.
 //!
+//! A query is a relation with the interval on its right: `before [5, 7]`
+//! stands for the question whether an interval is before `[5, 7]`. It is a
+//! pair here and has no type of its own.
+//!
 //! Nothing here allocates: a writer writes into any [`Write`].
 
 use core::fmt::{self, Write};
 
+use crate::allen::Relation;
 use crate::chronon::Chronon;
 use crate::instant::Instant;
 use crate::interval::{Bound, Interval};
@@ -36,6 +44,23 @@ const POSITIVE_INFINITY: &str = "infinity";
 
 /// What separates the earliest chronon of an instant from the latest.
 const RANGE_MARK: &str = "..";
+
+/// The 13 relations under the names of their functions in [`crate::allen`].
+const RELATION_NAMES: [(&str, Relation); 13] = [
+    ("before", Relation::Before),
+    ("meets", Relation::Meets),
+    ("overlaps", Relation::Overlaps),
+    ("starts", Relation::Starts),
+    ("during", Relation::During),
+    ("finishes", Relation::Finishes),
+    ("equals", Relation::Equals),
+    ("after", Relation::After),
+    ("met_by", Relation::MetBy),
+    ("overlapped_by", Relation::OverlappedBy),
+    ("started_by", Relation::StartedBy),
+    ("contains", Relation::Contains),
+    ("finished_by", Relation::FinishedBy),
+];
 
 /// Why a text is not the literal of a value.
 ///
@@ -132,6 +157,40 @@ pub fn read_interval(text: &str) -> Result<Interval, ReadError> {
     .ok_or(ReadError::Validity)
 }
 
+/// Reads a relation.
+///
+/// * `text` -- the name of one of the 13 functions of [`crate::allen`], in
+///   lower case; no spaces.
+///
+/// * Returns the relation; [`ReadError::Form`] for any other text.
+pub fn read_relation(text: &str) -> Result<Relation, ReadError> {
+    RELATION_NAMES
+        .iter()
+        .find(|(name, _)| *name == text)
+        .map(|(_, relation)| *relation)
+        .ok_or(ReadError::Form)
+}
+
+/// Reads a query.
+///
+/// * `text` -- a relation, then an interval as [`read_interval`] takes it;
+///   spaces may stand around the whole and between the two.
+///
+/// * Returns the relation and the interval that it is read to, always a
+///   valid one. The error is that of the relation when its name cannot be
+///   read, else that of the interval.
+pub fn read_query(text: &str) -> Result<(Relation, Interval), ReadError> {
+    let text = text.trim();
+    // The interval starts at the first bracket; no name of a relation has
+    // one in it.
+    let place = text.find(['[', '(']).ok_or(ReadError::Form)?;
+    let (relation, interval) = text.split_at(place);
+    Ok((
+        read_relation(relation.trim_end())?,
+        read_interval(interval)?,
+    ))
+}
+
 /// Writes a chronon.
 ///
 /// * `c` -- finite or an infinity.
@@ -177,4 +236,28 @@ pub fn write_interval(x: Interval, out: &mut impl Write) -> fmt::Result {
     out.write_str(", ")?;
     write_instant(x.upper_end, out)?;
     out.write_char(']')
+}
+
+/// Writes a relation.
+///
+/// * `r` -- any of the 13.
+/// * `out` -- receives the name of its function in [`crate::allen`].
+///
+/// * Returns the error of `out`, if it has one.
+pub fn write_relation(r: Relation, out: &mut impl Write) -> fmt::Result {
+    // The names stand in the order of the numbers of the relations.
+    out.write_str(RELATION_NAMES[r.number() as usize].0)
+}
+
+/// Writes a query.
+///
+/// * `r` -- the relation.
+/// * `x` -- the interval that the relation is read to; valid or not.
+/// * `out` -- receives the relation, a space, and the interval.
+///
+/// * Returns the error of `out`, if it has one.
+pub fn write_query(r: Relation, x: Interval, out: &mut impl Write) -> fmt::Result {
+    write_relation(r, out)?;
+    out.write_char(' ')?;
+    write_interval(x, out)
 }

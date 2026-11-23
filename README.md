@@ -23,7 +23,7 @@ make lint    # run clippy on the crates and check the opam file
 
 The Rocq and OCaml commands run under `opam exec --`, so the tools of the active switch are the ones used. The `Makefile` lists the other targets.
 
-To try the type, `cargo pgrx run --package pg-kallen pg18` installs the extension into the PostgreSQL that `cargo pgrx init` built and opens `psql`; then `CREATE EXTENSION pg_kallen;` and `SELECT '[1..3, 5..7]'::kallen_interval;`.
+To try the type, `cargo pgrx run --package pg-kallen pg18` installs the extension into the PostgreSQL that `cargo pgrx init` built and opens `psql`; then `CREATE EXTENSION pg_kallen;` and `SELECT '[1..3, 5..7]'::kallen_interval;`, or with dates, `SELECT '[@2026-05, @2026-06-03T10:00+02:00]'::kallen_interval;`.
 
 ## Layout
 

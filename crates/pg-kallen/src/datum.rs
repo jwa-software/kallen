@@ -167,8 +167,9 @@ pub(crate) fn report_read_error(type_name: &str, text: &str, error: ReadError) -
             ereport!(
                 ERROR,
                 PgSqlErrorCode::ERRCODE_NUMERIC_VALUE_OUT_OF_RANGE,
-                format!("chronon out of range for type {type_name}: \"{text}\""),
-                "A finite chronon is not below -10^18 and not above 10^18."
+                format!("value out of range for type {type_name}: \"{text}\""),
+                "A finite chronon is not below -10^18 and not above 10^18, and the fields of \
+                 a date-time must name a date and a time that exist."
             );
         },
         ReadError::Validity => {

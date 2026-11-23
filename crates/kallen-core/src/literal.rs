@@ -11,13 +11,30 @@
 //! interval  [1..3, 5..7]    the lower end, a comma, the upper end
 //! instant   1..3            the earliest chronon, two dots, the latest
 //!           5               a determinate instant: one chronon
+//!           @2026-05        a partial date-time: all of May 2026
+//!           @2026-05..@2026-06-03T10:00+02:00
+//!                           from the earliest chronon of the first to the
+//!                           latest of the second
 //! chronon   -42             microseconds from the origin
 //!           -infinity       infinity
 //! ```
 //!
-//! A literal is exact. Writing a value and reading the text back gives the
-//! same chronons, which is what a database needs to store a value as text
-//! and load it again. Spaces may stand around a chronon and around the
+//! A partial date-time stands after `@`, which tells the year `@2026` from
+//! the chronon `2026`. It is written as CQL and FHIR write one: the year,
+//! then as many of the finer fields as are known, down to the millisecond
+//! or the microsecond, and an offset from UTC may end it.
+//!
+//! ```text
+//! @2026    @2026-05    @2026-05-03    @2026-05-03T10    @2026-05-03T10:00
+//! @2026-05-03T10:00:00    @2026-05-03T10:00:00.123    @...T10:00:00.123456
+//! Z    +02:00    -05:30     the offset; with none the date-time is at UTC
+//! ```
+//!
+//! A literal in chronons is exact. Writing a value and reading the text
+//! back gives the same chronons, which is what a database needs to store a
+//! value as text and load it again. A writer writes chronons only, so a
+//! date-time is read and comes back as the chronons that it stands for.
+//! Spaces may stand around a chronon, around a date-time and around the
 //! whole literal.
 //!
 //! Reading takes an end as it is written, `[` or `]` for a closed end and
@@ -35,8 +52,13 @@ use core::fmt::{self, Write};
 
 use crate::allen::Relation;
 use crate::chronon::Chronon;
+use crate::civil_time::{CivilTime, Offset};
+use crate::date::{Date, Month};
 use crate::instant::Instant;
 use crate::interval::{Bound, Interval};
+use crate::partial_date_time::{MICROSECONDS_IN_MILLISECOND, PartialDateTime};
+use crate::precision::Precision;
+use crate::time::{self, Time};
 
 const NEGATIVE_INFINITY: &str = "-infinity";
 
@@ -44,6 +66,26 @@ const POSITIVE_INFINITY: &str = "infinity";
 
 /// What separates the earliest chronon of an instant from the latest.
 const RANGE_MARK: &str = "..";
+
+/// What stands before a partial date-time and tells it from a chronon:
+/// `@2026` is a year, `2026` is a chronon.
+const PARTIAL_DATE_TIME_MARK: &str = "@";
+
+/// The eight fields of a date-time in the order in which they are written:
+/// what stands before the field, how many digits it has, and the precision
+/// of a date-time that is written down to it.
+///
+/// The number of a precision is the place of its field here.
+const DATE_TIME_FIELDS: [(&[u8], usize, Precision); 8] = [
+    (b"", 4, Precision::Year),
+    (b"-", 2, Precision::Month),
+    (b"-", 2, Precision::Day),
+    (b"T", 2, Precision::Hour),
+    (b":", 2, Precision::Minute),
+    (b":", 2, Precision::Second),
+    (b".", 3, Precision::Millisecond),
+    (b"", 3, Precision::Microsecond),
+];
 
 /// The 13 relations under the names of their functions in [`crate::allen`].
 const RELATION_NAMES: [(&str, Relation); 13] = [
@@ -65,15 +107,17 @@ const RELATION_NAMES: [(&str, Relation); 13] = [
 /// Why a text is not the literal of a value.
 ///
 /// The three are told apart because they are three different mistakes of
-/// the writer: a slip of the pen, a number too far from the origin, and
-/// ends that cannot be the ends of one interval.
+/// the writer: a slip of the pen, a number that names nothing, and ends
+/// that cannot be the ends of one interval.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum ReadError {
     /// The text does not have the form of a literal.
     Form,
 
-    /// A number has the form of a chronon and is none: it lies outside the
-    /// finite range, or does not fit in 64 bits.
+    /// A number has the right form and names nothing: a chronon outside
+    /// the finite range or too long for 64 bits, or a field of a date-time
+    /// that no calendar and no clock shows, as a month 13, a 30th of
+    /// February, the year 0, or an offset beyond 14 hours.
     Range,
 
     /// The ends are read, and no valid interval has them: an end with its
@@ -107,28 +151,168 @@ pub fn read_chronon(text: &str) -> Result<Chronon, ReadError> {
     Chronon::make(value).ok_or(ReadError::Range)
 }
 
+/// Reads one field of a date-time from the front of a text.
+///
+/// * `text` -- starts with the digits of the field.
+/// * `digit_count` -- how many digits the field has; at most 9, so that
+///   the number fits in 32 bits.
+///
+/// * Returns the number that the digits write, and the text after them.
+///   [`ReadError::Form`] when the text is shorter, or has another byte
+///   than a digit among them.
+fn read_date_time_field(text: &[u8], digit_count: usize) -> Result<(u32, &[u8]), ReadError> {
+    let (digits, rest) = text.split_at_checked(digit_count).ok_or(ReadError::Form)?;
+    let mut number = 0;
+    for digit in digits {
+        if !digit.is_ascii_digit() {
+            return Err(ReadError::Form);
+        }
+        number = number * 10 + u32::from(digit - b'0');
+    }
+    Ok((number, rest))
+}
+
+/// Reads the offset from UTC that may end a date-time.
+///
+/// * `text` -- a date-time. `Z` may end it, or a sign, two digits of
+///   hours, a colon and two digits of minutes.
+///
+/// * Returns the text before the offset, and the offset in minutes,
+///   positive to the east; the whole text and 0, which is UTC, when no
+///   offset is written. [`ReadError::Form`] when the sign and the colon
+///   stand in their places and the rest is not digits, and
+///   [`ReadError::Range`] for 60 minutes or more. An offset beyond 14
+///   hours is not refused here: [`CivilTime::make`] refuses it.
+fn read_utc_offset(text: &[u8]) -> Result<(&[u8], Offset), ReadError> {
+    if let Some(date_time) = text.strip_suffix(b"Z") {
+        return Ok((date_time, 0));
+    }
+    // An offset is six bytes, as `+02:00`. A date-time with none never has
+    // a sign six bytes before its end and a colon three before it: one
+    // that ends in a date or in an hour has no colon there, and one that
+    // ends in a finer field has `T`, a colon or a digit in the place of
+    // the sign.
+    let Some((date_time, offset)) = text.split_last_chunk::<6>() else {
+        return Ok((text, 0));
+    };
+    let sign = match offset[0] {
+        b'+' => 1,
+        b'-' => -1,
+        _ => return Ok((text, 0)),
+    };
+    if offset[3] != b':' {
+        return Ok((text, 0));
+    }
+    let (hours, _) = read_date_time_field(&offset[1..3], 2)?;
+    let (minutes, _) = read_date_time_field(&offset[4..6], 2)?;
+    if u64::from(minutes) >= time::MINUTES_IN_HOUR {
+        return Err(ReadError::Range);
+    }
+    let minutes = i64::from(hours) * time::MINUTES_IN_HOUR as i64 + i64::from(minutes);
+    Ok((date_time, sign * minutes))
+}
+
+/// Reads a partial date-time.
+///
+/// * `text` -- what stands after the `@`: four digits of the year, then
+///   any number of the finer fields in their order, each of two digits,
+///   after `-`, `-`, `T`, `:` and `:`; then `.` and three or six digits,
+///   the fraction of the second. `Z` or an offset as `+02:00` may end it.
+///   No spaces.
+///
+/// * Returns the date-time at the precision of the last field that is
+///   written, at UTC when no offset is written. A field that is not
+///   written is ignored at that precision, and is at its least in the
+///   result. [`ReadError::Form`] for a text of another form, and
+///   [`ReadError::Range`] when the fields are read and name no civil time.
+pub fn read_partial_date_time(text: &str) -> Result<PartialDateTime, ReadError> {
+    let (mut rest, offset) = read_utc_offset(text.as_bytes())?;
+    // In the order of `DATE_TIME_FIELDS`. The least month and the least day
+    // are 1; the year is always written.
+    let mut fields = [0, 1, 1, 0, 0, 0, 0, 0];
+    let mut last_field = None;
+    for (mark, digit_count, precision) in DATE_TIME_FIELDS {
+        if rest.is_empty() {
+            break;
+        }
+        let field = rest.strip_prefix(mark).ok_or(ReadError::Form)?;
+        (fields[precision as usize], rest) = read_date_time_field(field, digit_count)?;
+        last_field = Some(precision);
+    }
+    // Text is left only after the microsecond, the last field there is.
+    if !rest.is_empty() {
+        return Err(ReadError::Form);
+    }
+    // No field at all is an empty text.
+    let precision = last_field.ok_or(ReadError::Form)?;
+    let [
+        year,
+        month,
+        day,
+        hour,
+        minute,
+        second,
+        millisecond,
+        microsecond,
+    ] = fields;
+    let month = Month::from_number(month).ok_or(ReadError::Range)?;
+    let date = Date::make(year, month, day).ok_or(ReadError::Range)?;
+    let time = Time::make(
+        u64::from(hour),
+        u64::from(minute),
+        u64::from(second),
+        u64::from(millisecond) * MICROSECONDS_IN_MILLISECOND + u64::from(microsecond),
+    )
+    .ok_or(ReadError::Range)?;
+    let civil_time = CivilTime::make(date, time, offset).ok_or(ReadError::Range)?;
+    Ok(PartialDateTime {
+        precision,
+        civil_time,
+    })
+}
+
+/// Reads an instant that is written with no range: a chronon, or a partial
+/// date-time.
+///
+/// * `text` -- a chronon as [`read_chronon`] takes it, or `@` and a
+///   date-time as [`read_partial_date_time`] takes it; no spaces.
+///
+/// * Returns the determinate instant of the chronon, or the instant that
+///   the date-time stands for, from its first microsecond to its last.
+///   The error is that of the one of the two readers that the text went
+///   to.
+fn read_instant_without_range(text: &str) -> Result<Instant, ReadError> {
+    match text.strip_prefix(PARTIAL_DATE_TIME_MARK) {
+        Some(date_time) => Ok(read_partial_date_time(date_time)?.instant()),
+        None => Ok(Instant::determinate(read_chronon(text)?)),
+    }
+}
+
 /// Reads an instant.
 ///
-/// * `text` -- two chronons with two dots between them, or one
-///   chronon; spaces may stand around each chronon.
+/// * `text` -- a chronon, or a partial date-time after `@`, or two of
+///   these with two dots between them; spaces may stand around each.
 ///
 /// * Returns the instant, valid or not: `3..1` is read as it is written,
-///   and it is [`read_interval`] that refuses it. The error is that of the
-///   first chronon that cannot be read.
+///   and it is [`read_interval`] that refuses it. With two dots, it runs
+///   from the earliest chronon of what stands before them to the latest
+///   of what stands after them. The error is that of the first of the two
+///   that cannot be read.
 pub fn read_instant(text: &str) -> Result<Instant, ReadError> {
     match text.split_once(RANGE_MARK) {
-        Some((earliest, latest)) => Ok(Instant {
-            earliest: read_chronon(earliest.trim())?,
-            latest: read_chronon(latest.trim())?,
+        Some((first, second)) => Ok(Instant {
+            earliest: read_instant_without_range(first.trim())?.earliest,
+            latest: read_instant_without_range(second.trim())?.latest,
         }),
-        None => Ok(Instant::determinate(read_chronon(text.trim())?)),
+        None => read_instant_without_range(text.trim()),
     }
 }
 
 /// Reads an interval.
 ///
 /// * `text` -- `[` or `(`, the lower end, a comma, the upper end, `]` or
-///   `)`; spaces may stand around the whole and around each chronon.
+///   `)`, each end as [`read_instant`] takes it; spaces may stand around
+///   the whole.
 ///
 /// * Returns the interval with both ends closed, always a valid one.
 ///   [`ReadError::Validity`] when the ends are read and make none.

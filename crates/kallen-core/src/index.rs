@@ -67,7 +67,7 @@ pub fn union(k1: Key, k2: Key) -> Key {
 /// * `v` -- the answer of a relation.
 ///
 /// * Returns `false` for `Unknown` and for `False`.
-pub const fn is_certain(v: Kleene3) -> bool {
+pub const fn is_true(v: Kleene3) -> bool {
     matches!(v, Kleene3::True)
 }
 
@@ -76,8 +76,30 @@ pub const fn is_certain(v: Kleene3) -> bool {
 /// * `v` -- the answer of a relation.
 ///
 /// * Returns `true` for `True` and for `Unknown`.
-pub const fn is_possible(v: Kleene3) -> bool {
+pub const fn is_not_false(v: Kleene3) -> bool {
     matches!(v, Kleene3::True | Kleene3::Unknown)
+}
+
+/// Whether an interval matches in the mode `MustMatch`.
+///
+/// * `r` -- the relation searched for.
+/// * `x` -- the interval of a row, on the left of the relation.
+/// * `q` -- the interval of the query, on the right of the relation.
+///
+/// * Returns `true` when the relation is `True` from `x` to `q`.
+pub fn must_match(r: Relation, x: Interval, q: Interval) -> bool {
+    is_true(allen::holds(r, x, q))
+}
+
+/// Whether an interval matches in the mode `MayMatch`.
+///
+/// * `r` -- the relation searched for.
+/// * `x` -- the interval of a row, on the left of the relation.
+/// * `q` -- the interval of the query, on the right of the relation.
+///
+/// * Returns `true` when the relation is not `False` from `x` to `q`.
+pub fn may_match(r: Relation, x: Interval, q: Interval) -> bool {
+    is_not_false(allen::holds(r, x, q))
 }
 
 /// Whether an interval is an answer to a search.
@@ -87,11 +109,12 @@ pub const fn is_possible(v: Kleene3) -> bool {
 /// * `x` -- the interval of a row, on the left of the relation.
 /// * `q` -- the interval of the query, on the right of the relation.
 ///
-/// * Returns `true` when `x` is kept.
+/// * Returns `true` when `x` is kept: [`must_match`] or [`may_match`], as
+///   `m` says.
 pub fn is_match(m: Mode, r: Relation, x: Interval, q: Interval) -> bool {
     match m {
-        Mode::MustMatch => is_certain(allen::holds(r, x, q)),
-        Mode::MayMatch => is_possible(allen::holds(r, x, q)),
+        Mode::MustMatch => must_match(r, x, q),
+        Mode::MayMatch => may_match(r, x, q),
     }
 }
 
@@ -110,9 +133,7 @@ pub fn is_match(m: Mode, r: Relation, x: Interval, q: Interval) -> bool {
 ///   valid `q`. On the key of one interval it is [`is_match`] itself.
 pub fn is_consistent(m: Mode, r: Relation, k: Key, q: Interval) -> bool {
     match m {
-        Mode::MustMatch => {
-            is_possible(allen::holds(r, k.hull, q)) && is_certain(allen::holds(r, k.kernel, q))
-        },
-        Mode::MayMatch => is_possible(allen::holds(r, k.hull, q)),
+        Mode::MustMatch => may_match(r, k.hull, q) && must_match(r, k.kernel, q),
+        Mode::MayMatch => may_match(r, k.hull, q),
     }
 }

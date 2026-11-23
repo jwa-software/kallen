@@ -59,16 +59,16 @@ Definition union := fun (k1 : Key) (k2 : Key) .
 Definition Covers := fun (k : Key) (x : Interval) .
   hull k [= x /\ x [= kernel k.
 
-(* What a search asks of an interval: that the relation certainly holds, so
- * the interval must match, or that it possibly holds, so the interval may
- * match.
+(* What a search asks of an interval: [MustMatch], that the relation is
+ * [Kleene3.true], so the interval must match, or [MayMatch], that it is not
+ * [Kleene3.false], so the interval may match.
  *)
 Inductive Mode : Type :=
   | MustMatch : Mode
   | MayMatch  : Mode.
 
 (* [Kleene3 -> Bool] *)
-Definition is_certain := fun (v : Kleene3) .
+Definition is_true := fun (v : Kleene3) .
   match v with
   | Kleene3.true    => true
   | Kleene3.unknown => false
@@ -76,12 +76,28 @@ Definition is_certain := fun (v : Kleene3) .
   end.
 
 (* [Kleene3 -> Bool] *)
-Definition is_possible := fun (v : Kleene3) .
+Definition is_not_false := fun (v : Kleene3) .
   match v with
   | Kleene3.true    => true
   | Kleene3.unknown => true
   | Kleene3.false   => false
   end.
+
+(* Whether [x] matches in the mode [MustMatch]: the relation [r] is
+ * [Kleene3.true] from [x] to [q].
+ *)
+(* [Allen.Relation -> Interval -> Interval -> Bool] *)
+Definition must_match :=
+  fun (r : Allen.Relation) (x : Interval) (q : Interval) .
+  is_true (Allen.holds r x q).
+
+(* Whether [x] matches in the mode [MayMatch]: the relation [r] is not
+ * [Kleene3.false] from [x] to [q].
+ *)
+(* [Allen.Relation -> Interval -> Interval -> Bool] *)
+Definition may_match :=
+  fun (r : Allen.Relation) (x : Interval) (q : Interval) .
+  is_not_false (Allen.holds r x q).
 
 (* Whether [x] is an answer to the search for the intervals in relation [r]
  * to [q].
@@ -90,8 +106,8 @@ Definition is_possible := fun (v : Kleene3) .
 Definition is_match :=
   fun (m : Mode) (r : Allen.Relation) (x : Interval) (q : Interval) .
   match m with
-  | MustMatch => is_certain (Allen.holds r x q)
-  | MayMatch  => is_possible (Allen.holds r x q)
+  | MustMatch => must_match r x q
+  | MayMatch  => may_match r x q
   end.
 
 (* Whether the subtree under [k] is searched. In both modes it is left out
@@ -102,10 +118,8 @@ Definition is_match :=
 Definition is_consistent :=
   fun (m : Mode) (r : Allen.Relation) (k : Key) (q : Interval) .
   match m with
-  | MustMatch =>
-      (is_possible (Allen.holds r (hull k) q)
-       && is_certain (Allen.holds r (kernel k) q))%bool
-  | MayMatch  => is_possible (Allen.holds r (hull k) q)
+  | MustMatch => (may_match r (hull k) q && must_match r (kernel k) q)%bool
+  | MayMatch  => may_match r (hull k) q
   end.
 
 Module covering. (* covering *)
@@ -192,7 +206,7 @@ Proof.
     ipso (Identity.reflexivity _).
   }
   lemma weakening
-    : forall (v : Kleene3) . is_certain v = true -> is_possible v = true.
+    : forall (v : Kleene3) . is_true v = true -> is_not_false v = true.
   {
     intro v.
     match &v with | | | end.
@@ -204,8 +218,8 @@ Proof.
       ipso &h.
   }
   lemma hull_rule
-    : is_possible (Allen.holds r x q) = true ->
-      is_possible (Allen.holds r (hull k) q) = true.
+    : is_not_false (Allen.holds r x q) = true ->
+      is_not_false (Allen.holds r (hull k) q) = true.
   {
     match (Allen.holds &r (hull &k) &q) with | | | end |- e.
     - intro h.
@@ -225,8 +239,8 @@ Proof.
       ipso &h.
   }
   lemma kernel_rule
-    : is_certain (Allen.holds r x q) = true ->
-      is_certain (Allen.holds r (kernel k) q) = true.
+    : is_true (Allen.holds r x q) = true ->
+      is_true (Allen.holds r (kernel k) q) = true.
   {
     match (Allen.holds &r &x &q) with | | | end |- e.
     - intro h.
@@ -272,7 +286,7 @@ Theorem exactness
 Proof.
   intros m r x q.
   lemma absorption
-    : forall (v : Kleene3) . (is_possible v && is_certain v)%bool = is_certain v.
+    : forall (v : Kleene3) . (is_not_false v && is_true v)%bool = is_true v.
   {
     intro v.
     match &v with | | | end; ipso (Identity.reflexivity _).

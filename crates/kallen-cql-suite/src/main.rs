@@ -12,10 +12,10 @@
 //! `null` where the suite expects `true` may be what the core is meant to
 //! return.
 
-use kallen_conformance::evaluation::{self, Outcome};
-use kallen_conformance::expression::{self, Exclusion, Expression, Operand, Operator, Point};
-use kallen_conformance::suite;
 use kallen_core::Kleene3;
+use kallen_cql_suite::evaluation::{self, Outcome};
+use kallen_cql_suite::expression::{self, Exclusion, Expression, Operand, Operator, Point};
+use kallen_cql_suite::suite;
 
 /// The groups of the file that are read, each with the operator that its
 /// cases are about. The other groups are about operators that the core

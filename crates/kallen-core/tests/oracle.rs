@@ -308,7 +308,7 @@ fn random_query(g: &mut Generator) -> String {
         },
         2 | 3 => {
             let operator = g.pick(&protocol::OPERATORS).0.to_string();
-            let mut words = vec!["cql".to_string(), operator];
+            let mut words = vec!["operator".to_string(), operator];
             words.extend(chronon_words(g, source, 8));
             words
         },

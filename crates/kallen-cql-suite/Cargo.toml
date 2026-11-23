@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: MIT
 
 [package]
-name = "kallen-conformance"
+name = "kallen-cql-suite"
 description = "Reads the interval tests of the CQL test suite, to run them against kallen-core"
 version.workspace = true
 edition.workspace = true

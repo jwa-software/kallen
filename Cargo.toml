@@ -3,7 +3,7 @@
 
 [workspace]
 resolver = "3"
-members = ["crates/kallen-core", "crates/pg-kallen"]
+members = ["crates/kallen-core", "crates/kallen-conformance", "crates/pg-kallen"]
 
 [workspace.package]
 version = "0.1.0"

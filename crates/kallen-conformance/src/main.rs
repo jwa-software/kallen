@@ -1,0 +1,119 @@
+// SPDX-FileCopyrightText: Junzhe Wang <research@junzhewang.de>
+// SPDX-License-Identifier: MIT
+
+//! Reads the interval tests of the CQL test suite and counts what is read.
+//!
+//! No case is evaluated here: the program prints, for each of the 17
+//! operators that the core has, how many cases the suite has, how many of
+//! them are read, and why the others are not.
+
+use kallen_conformance::expression::{self, Exclusion, Expression, Operand, Operator, Point};
+use kallen_conformance::suite;
+
+/// The groups of the file that are read, each with the operator that its
+/// cases are about. The other groups are about operators that the core
+/// has not: those that give an interval or a point, and the tests of
+/// membership.
+const GROUPS: [(&str, Operator); 17] = [
+    ("After", Operator::After),
+    ("Before", Operator::Before),
+    ("Ends", Operator::Ends),
+    ("Equal", Operator::Equal),
+    ("Includes", Operator::Includes),
+    ("Included In", Operator::IncludedIn),
+    ("Meets", Operator::Meets),
+    ("MeetsBefore", Operator::MeetsBefore),
+    ("MeetsAfter", Operator::MeetsAfter),
+    ("OnOrAfter", Operator::SameOrAfter),
+    ("OnOrBefore", Operator::SameOrBefore),
+    ("Overlaps", Operator::Overlaps),
+    ("OverlapsBefore", Operator::OverlapsBefore),
+    ("OverlapsAfter", Operator::OverlapsAfter),
+    ("ProperlyIncludes", Operator::ProperlyIncludes),
+    ("ProperlyIncludedIn", Operator::ProperlyIncludedIn),
+    ("Starts", Operator::Starts),
+];
+
+/// Whether an expression is about date-times.
+///
+/// * `e` -- an expression that was read.
+///
+/// * Returns `true` when one of its points is a date-time, and `false`
+///   when every point is an integer or `null`.
+fn is_date_time(e: &Expression) -> bool {
+    [e.left, e.right].iter().any(|operand| match operand {
+        Operand::Interval { lower, upper, .. } => {
+            matches!(lower, Point::DateTime(_)) || matches!(upper, Point::DateTime(_))
+        },
+        Operand::Point(point) => matches!(point, Point::DateTime(_)),
+    })
+}
+
+fn main() {
+    let xml = include_str!("../cql-tests/CqlIntervalOperatorsTest.xml");
+    let cases = suite::read_cases(xml).expect("the file of the suite is XML");
+
+    // The columns after the number of cases: read as integers, read as
+    // date-times, then one for each reason not to be read.
+    let reasons = [
+        Exclusion::Decimal,
+        Exclusion::Quantity,
+        Exclusion::Time,
+        Exclusion::Form,
+    ];
+    println!(
+        "{:<20} {:>5} {:>8} {:>10} {:>8} {:>9} {:>5} {:>5}",
+        "group", "cases", "integer", "date-time", "decimal", "quantity", "time", "form"
+    );
+    let mut totals = [0_usize; 7];
+    let mut unread = Vec::new();
+    let mut misplaced = Vec::new();
+    for (group, operator) in GROUPS {
+        let mut counts = [0_usize; 7];
+        for case in cases.iter().filter(|case| case.group == group) {
+            counts[0] += 1;
+            match expression::read_expression(&case.expression) {
+                Ok(read) => {
+                    counts[if is_date_time(&read) { 2 } else { 1 }] += 1;
+                    if read.operator != operator {
+                        misplaced.push(case);
+                    }
+                },
+                Err(exclusion) => {
+                    let place = reasons
+                        .iter()
+                        .position(|reason| *reason == exclusion)
+                        .expect("every exclusion has a column");
+                    counts[3 + place] += 1;
+                    if exclusion == Exclusion::Form {
+                        unread.push(case);
+                    }
+                },
+            }
+        }
+        println!(
+            "{:<20} {:>5} {:>8} {:>10} {:>8} {:>9} {:>5} {:>5}",
+            group, counts[0], counts[1], counts[2], counts[3], counts[4], counts[5], counts[6]
+        );
+        for (total, count) in totals.iter_mut().zip(counts) {
+            *total += count;
+        }
+    }
+    println!(
+        "{:<20} {:>5} {:>8} {:>10} {:>8} {:>9} {:>5} {:>5}",
+        "all", totals[0], totals[1], totals[2], totals[3], totals[4], totals[5], totals[6]
+    );
+
+    if !unread.is_empty() {
+        println!("\ncases of a form that is not read:");
+        for case in unread {
+            println!("  {}: {}", case.name, case.expression);
+        }
+    }
+    if !misplaced.is_empty() {
+        println!("\ncases whose operator is not that of their group:");
+        for case in misplaced {
+            println!("  {} in {}: {}", case.name, case.group, case.expression);
+        }
+    }
+}

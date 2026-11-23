@@ -70,7 +70,10 @@ fn query(s: StoredQuery) -> (Relation, Interval) {
 /// # Safety
 ///
 /// As for [`argument`], and argument `i` must be a `kallen_query`.
-unsafe fn query_argument(fcinfo: pg_sys::FunctionCallInfo, i: usize) -> (Relation, Interval) {
+pub(crate) unsafe fn query_argument(
+    fcinfo: pg_sys::FunctionCallInfo,
+    i: usize,
+) -> (Relation, Interval) {
     // SAFETY: two operations, the call of `argument` and `read_unaligned`.
     // - `argument` needs the pointer of the call; the caller of this
     //   function passes it, as the section on safety above asks.

@@ -29,6 +29,8 @@ To try the type, `cargo pgrx run --package pg-kallen pg18` installs the extensio
 
 `make install` builds the extension for release and installs it into the PostgreSQL 18 that `cargo pgrx init` set up, and `make load` starts that server and loads the patients into the database `kallen_benchmark`: the four kinds of record that have a start and a stop become one table, `event`, with a `kallen_interval` in each row. A record that Synthea wrote with a stop before its start is left out and counted. `make test` installs a build of its own into that PostgreSQL, so run `make install` again after it.
 
+`make measure` builds the GiST index over `event` and runs a list of queries twice, through the index and by reading every row, and prints the rows found and the time of each way; it stops when the two ways find different rows.
+
 ## Layout
 
 - `theories/` -- the definitions and their proofs: the chronon and the instant, the reading of a partial date-time, the interval, the 13 relations of Allen, the interval operators of CQL and its comparison of two date-times by precision, and the key of a search tree over intervals.

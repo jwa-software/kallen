@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: MIT
 
 //! Allen's interval relations over time points that are known only up to a
-//! range, with answers in the strong three-valued logic of Kleene.
+//! range, with results in the strong three-valued logic of Kleene.
 //!
 //! Each module is the counterpart of the file of the same name in
 //! `theories/`, where the definitions are stated in Rocq and their laws are

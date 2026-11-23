@@ -66,7 +66,7 @@ pub(crate) unsafe fn argument(fcinfo: pg_sys::FunctionCallInfo, i: usize) -> pg_
     //   to the number of arguments it put there; `nargs` is never
     //   negative, so the cast keeps its value.
     // Reading an element past `nargs` is what the slice rules out: `get`
-    // below answers `None` there.
+    // below returns `None` there.
     let arguments = unsafe {
         let call = &*fcinfo;
         call.args.as_slice(call.nargs as usize)
@@ -116,7 +116,7 @@ pub(crate) unsafe fn text_argument(fcinfo: pg_sys::FunctionCallInfo, i: usize) -
     //     length of the call, a backend has one thread, and the `CStr`
     //     does not leave this function, which returns a copy.
     // What nothing here can check is that the argument is a `cstring`; the
-    // caller answers for that.
+    // caller guarantees that.
     let text = unsafe { CStr::from_ptr(argument(fcinfo, i).cast_mut_ptr::<c_char>()) };
     text.to_string_lossy().into_owned()
 }
@@ -189,7 +189,7 @@ pub(crate) fn report_read_error(type_name: &str, text: &str, error: ReadError) -
 ///
 /// * `fcinfo` -- the call; its mark for a null result is set for `None`.
 /// * `b` -- the value, `None` for null. It is what
-///   [`kallen_core::Kleene3::to_bool`] gives for an answer, with `None` for
+///   [`kallen_core::Kleene3::to_bool`] gives for a result, with `None` for
 ///   `Unknown`: null is how SQL writes a truth value that is not known,
 ///   and its `AND`, `OR` and `NOT` treat it as the logic of Kleene treats
 ///   `Unknown`.

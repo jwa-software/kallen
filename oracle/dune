@@ -34,9 +34,9 @@
  (modules oracle)
  (libraries kallen_extraction))
 
-; The test asks the oracle every question of fixtures/input.txt and compares
+; The test asks the oracle every query of fixtures/input.txt and compares
 ; what it writes with fixtures/expected.txt, line by line. The expected
-; answers were worked out apart from the oracle, by generate_fixtures.py: on
+; results were worked out apart from the oracle, by generate_fixtures.py: on
 ; exact intervals from the wording of Allen and of CQL, on uncertain ones by
 ; a second implementation of the comparisons, and for the instants by a
 ; calendar library. The build does not run that script; both fixtures are

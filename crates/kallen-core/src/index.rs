@@ -83,7 +83,7 @@ pub fn may_match(r: Relation, x: Interval, q: Interval) -> bool {
     allen::holds(r, x, q).is_not_false()
 }
 
-/// Whether an interval is an answer to a search.
+/// Whether an interval is a result of a search.
 ///
 /// * `m` -- what the search asks.
 /// * `r` -- the relation searched for.

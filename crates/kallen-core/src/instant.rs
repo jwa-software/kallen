@@ -3,8 +3,8 @@
 
 //! An instant is a time point that is known only up to a range.
 //!
-//! [`Instant`] holds the range. Its three comparisons answer in three
-//! values, and are `Unknown` when the two ranges do not decide the answer.
+//! [`Instant`] holds the range. Its three comparisons return one of three
+//! values, and are `Unknown` when the two ranges do not decide the result.
 
 use core::cmp::Ordering;
 
@@ -18,8 +18,8 @@ use crate::kleene3::Kleene3;
 /// keys, so it has to be a value.
 ///
 /// The type has no `==` on purpose. Two instants with the same range are not
-/// known to be the same moment, so a comparison of the fields would answer a
-/// question nobody means; [`Instant::eq`] answers the one that is meant, in
+/// known to be the same moment, so a comparison of the fields would compare
+/// the ranges and not the moments; [`Instant::eq`] compares the moments, in
 /// three values.
 #[derive(Clone, Copy, Debug)]
 #[repr(C)]

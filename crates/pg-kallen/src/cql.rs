@@ -4,7 +4,7 @@
 //! The 16 interval operators of CQL as functions of SQL.
 //!
 //! `cql_before(x, y)` and its fellows take two `kallen_interval`s and
-//! answer a `boolean` of SQL that is null for `Unknown`. Each is the
+//! return a `boolean` of SQL that is null for `Unknown`. Each is the
 //! function of the same name in [`kallen_core::cql`]; `cql_function!`
 //! declares them.
 //!
@@ -20,10 +20,10 @@ use crate::datum::{boolean_datum, function_info};
 use crate::interval::interval_argument;
 
 /// An operator of CQL as the core has it: a function of the interval on
-/// the left and the one on the right that answers in three values.
+/// the left and the one on the right that returns one of three values.
 type Operator = fn(Interval, Interval) -> Kleene3;
 
-/// Answers an operator of CQL for a call.
+/// Evaluates an operator of CQL for a call.
 ///
 /// * `fcinfo` -- the call: two arguments, the interval on the left of the
 ///   operator, then the one on its right.
@@ -39,7 +39,7 @@ type Operator = fn(Interval, Interval) -> Kleene3;
 unsafe fn cql_datum(fcinfo: pg_sys::FunctionCallInfo, operator: Operator) -> pg_sys::Datum {
     // SAFETY: `interval_argument`, called twice, needs the pointer of the
     // call and an argument that is a `kallen_interval`; the caller of this
-    // function answers for both, as the section on safety above asks. A
+    // function guarantees both, as the section on safety above asks. A
     // null or a missing argument is refused inside `argument`.
     let (x, y) = unsafe { (interval_argument(fcinfo, 0), interval_argument(fcinfo, 1)) };
     // SAFETY: `boolean_datum` needs the pointer of the call, which the
@@ -53,7 +53,7 @@ unsafe fn cql_datum(fcinfo: pg_sys::FunctionCallInfo, operator: Operator) -> pg_
 /// * `$name` -- the function: `cql_` and the name of the operator in the
 ///   core.
 /// * `$info` -- `pg_finfo_` and `$name`.
-/// * `$operator` -- the function of [`kallen_core::cql`] that answers.
+/// * `$operator` -- the function of [`kallen_core::cql`] that is evaluated.
 macro_rules! cql_function {
     ($name:ident, $info:ident, $operator:expr) => {
         function_info!($info);
@@ -129,8 +129,8 @@ cql_function!(
     cql::properly_included_in
 );
 
-// STRICT makes a null interval give a null answer without a call, which is
-// the right answer: of an interval that is not known nothing is known.
+// STRICT makes a null interval give a null result without a call, which is
+// the right result: of an interval that is not known nothing is known.
 pgrx::extension_sql!(
     r#"
 CREATE FUNCTION cql_before(kallen_interval, kallen_interval) RETURNS boolean
@@ -276,7 +276,7 @@ mod tests {
         ),
     ];
 
-    /// Every pair of rows of the table `near`, with the 16 answers in the
+    /// Every pair of rows of the table `near`, with the 16 results in the
     /// order of [`CQL_OPERATORS`].
     const NEAR_SELECT: &str = "
         SELECT a.x::text, b.x::text,
@@ -288,18 +288,18 @@ mod tests {
                cql_included_in(a.x, b.x), cql_properly_included_in(a.x, b.x)
         FROM near a, near b";
 
-    /// The functions of SQL give the answers that the fixtures of the
+    /// The functions of SQL give the results that the fixtures of the
     /// oracle expect, which were worked out apart from the oracle and from
     /// the core.
     #[pg_test]
-    fn the_operators_of_cql_answer_the_fixtures_of_the_oracle() {
+    fn the_operators_of_cql_return_the_results_of_the_fixtures() {
         let mut asked = 0;
-        for (question, expected) in INPUT.lines().zip(EXPECTED.lines()) {
-            let words: Vec<&str> = question.split_whitespace().collect();
+        for (line, expected) in INPUT.lines().zip(EXPECTED.lines()) {
+            let words: Vec<&str> = line.split_whitespace().collect();
             let ["cql", name, a1, a2, a3, a4, b1, b2, b3, b4] = words.as_slice() else {
                 continue;
             };
-            // A question that the oracle refuses names no operator or no
+            // A line that the oracle refuses names no operator or no
             // chronon, so there is nothing to ask in SQL.
             let expected = match expected {
                 "true" => Kleene3::True,
@@ -313,16 +313,16 @@ mod tests {
                 .expect("an operator");
             let x = format!("[{a1}..{a2}, {a3}..{a4}]");
             let y = format!("[{b1}..{b2}, {b3}..{b4}]");
-            let answer = Spi::get_one_with_args::<bool>(select, &[x.as_str().into(), y.into()])
+            let result = Spi::get_one_with_args::<bool>(select, &[x.as_str().into(), y.into()])
                 .expect("the statement runs");
-            assert_eq!(answer, expected.to_bool(), "{question}");
+            assert_eq!(result, expected.to_bool(), "{line}");
             asked += 1;
         }
         assert!(asked > 0);
     }
 
     /// On every pair of valid intervals whose chronons are 1, 2 or 3, the
-    /// functions of SQL answer as the core does.
+    /// functions of SQL return what the core returns.
     #[pg_test]
     fn the_operators_of_cql_agree_with_the_core_on_near_intervals() {
         let count = fill_near();
@@ -337,9 +337,9 @@ mod tests {
                 let left = literal::read_interval(&x).expect("a literal");
                 let right = literal::read_interval(&y).expect("a literal");
                 for (place, (name, operator, _)) in CQL_OPERATORS.iter().enumerate() {
-                    let answer = row.get::<bool>(place + 3).expect("a column");
+                    let result = row.get::<bool>(place + 3).expect("a column");
                     let expected = operator(left, right).to_bool();
-                    assert_eq!(answer, expected, "{name} {x} {y}");
+                    assert_eq!(result, expected, "{name} {x} {y}");
                 }
                 pairs += 1;
             }
@@ -347,18 +347,18 @@ mod tests {
         assert_eq!(pairs, count * count);
     }
 
-    /// An operator with an interval that is null answers null.
+    /// An operator with an interval that is null returns null.
     #[pg_test]
-    fn an_operator_of_cql_with_a_null_interval_answers_null() {
-        let answer = Spi::get_one_with_args::<bool>(
+    fn an_operator_of_cql_with_a_null_interval_returns_null() {
+        let result = Spi::get_one_with_args::<bool>(
             "SELECT cql_before(NULL, $1::kallen_interval)",
             &["[1, 2]".into()],
         );
-        assert_eq!(answer, Ok(Kleene3::Unknown.to_bool()));
-        let answer = Spi::get_one_with_args::<bool>(
+        assert_eq!(result, Ok(Kleene3::Unknown.to_bool()));
+        let result = Spi::get_one_with_args::<bool>(
             "SELECT cql_includes($1::kallen_interval, NULL)",
             &["[1, 2]".into()],
         );
-        assert_eq!(answer, Ok(Kleene3::Unknown.to_bool()));
+        assert_eq!(result, Ok(Kleene3::Unknown.to_bool()));
     }
 }

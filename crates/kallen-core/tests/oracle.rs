@@ -1,17 +1,17 @@
 // SPDX-FileCopyrightText: Junzhe Wang <research@junzhewang.de>
 // SPDX-License-Identifier: MIT
 
-//! The crate answers generated questions as the oracle does.
+//! The crate returns for generated queries what the oracle returns.
 //!
-//! The fixtures are a few hundred questions whose answers were worked out
-//! apart from the oracle. Here the questions are many and the oracle, the
-//! program extracted from the proofs, gives the answers itself: each test
-//! writes its questions to a file, runs the oracle on it and compares what
-//! the oracle writes, line by line, with [`protocol::answer_line`].
+//! The fixtures are a few hundred queries whose results were worked out
+//! apart from the oracle. Here the queries are many and the oracle, the
+//! program extracted from the proofs, gives the results itself: each test
+//! writes its queries to a file, runs the oracle on it and compares what
+//! the oracle writes, line by line, with [`protocol::result_line`].
 //!
-//! There are two lists of questions. [`near_questions`] asks every relation
+//! There are two lists of queries. [`near_queries`] asks every relation
 //! on every arrangement of eight chronons that are equal, adjacent or one
-//! apart. [`random_questions`] draws questions of every kind from a
+//! apart. [`random_queries`] draws queries of every kind from a
 //! [`Generator`] with a fixed seed, so a failure repeats from run to run.
 //!
 //! The oracle has to be built first: `make` at the root of the repository
@@ -34,20 +34,20 @@ const ORACLE: &str = concat!(
     "/../../_build/default/oracle/oracle.exe"
 );
 
-/// The start of the random questions. Any number does; a fixed one makes
-/// every run ask the same questions.
+/// The start of the random queries. Any number does; a fixed one makes
+/// every run ask the same queries.
 const SEED: u64 = 1983;
 
-const RANDOM_QUESTION_COUNT: usize = 50_000;
+const RANDOM_QUERY_COUNT: usize = 50_000;
 
-/// One random question in this many carries a fault.
+/// One random query in this many carries a fault.
 const FAULT_RATE: u64 = 16;
 
-/// How many differing answers a failed test prints.
+/// How many differing results a failed test prints.
 const SHOWN_DIFFERENCE_COUNT: usize = 10;
 
 /// The greatest chronon of [`Source::Near`]. With up to 16 chronons in a
-/// question and 8 values to take, equal and adjacent chronons are common.
+/// query and 8 values to take, equal and adjacent chronons are common.
 const NEAR_MAX_VALUE: i64 = 7;
 
 /// The chronons at which a rule changes: the two ends of the finite range,
@@ -116,7 +116,7 @@ impl Generator {
     /// * `n` -- not zero.
     ///
     /// * Returns 0 to `n - 1`. The remainder favours the low numbers by
-    ///   less than one part in 2^64 / `n`, which no question here feels.
+    ///   less than one part in 2^64 / `n`, which no query here feels.
     fn draw_below(&mut self, n: u64) -> u64 {
         self.draw() % n
     }
@@ -142,11 +142,11 @@ impl Generator {
     }
 }
 
-/// Where the chronons of one question come from.
+/// Where the chronons of one query come from.
 ///
-/// One source serves a whole question, because chronons from different
-/// sources are far apart and a question of such chronons has few ties.
-/// [`Source::Mixed`] asks those questions as well.
+/// One source serves a whole query, because chronons from different
+/// sources are far apart and a query of such chronons has few ties.
+/// [`Source::Mixed`] asks those queries as well.
 #[derive(Clone, Copy)]
 enum Source {
     /// 0 to [`NEAR_MAX_VALUE`].
@@ -180,7 +180,7 @@ fn chronon_value(g: &mut Generator, source: Source) -> i64 {
     }
 }
 
-/// Draws the chronons of a question.
+/// Draws the chronons of a query.
 ///
 /// * `g` -- moved on.
 /// * `source` -- where every chronon comes from.
@@ -261,22 +261,22 @@ fn date_time_words_near(g: &mut Generator, words: &[String]) -> Vec<String> {
         .collect()
 }
 
-/// Puts one fault into a question: a word that names no question, a word
+/// Puts one fault into a query: a word that names no query, a word
 /// too few or too many, a word that is no number and no name, or a number
 /// that is not a chronon.
 ///
 /// One fault and no more. Both programs report the first fault they meet,
 /// but OCaml does not fix the order in which the oracle reads the words of
-/// a question, so two faults in one question could be reported differently
+/// a query, so two faults in one query could be reported differently
 /// by two programs that are both right.
 ///
 /// * `g` -- moved on.
-/// * `words` -- a question that has an answer; at least three words, one of
+/// * `words` -- a query that has a result; at least three words, one of
 ///   them a number.
 fn spoil(g: &mut Generator, words: &mut Vec<String>) {
     let place = 1 + g.draw_below(words.len() as u64 - 1) as usize;
     match g.draw_below(5) {
-        0 => words[0] = "question".to_string(),
+        0 => words[0] = "query".to_string(),
         1 => {
             words.pop();
         },
@@ -291,13 +291,13 @@ fn spoil(g: &mut Generator, words: &mut Vec<String>) {
     }
 }
 
-/// Draws one question.
+/// Draws one query.
 ///
 /// * `g` -- moved on.
 ///
-/// * Returns a question of one of the eight kinds that the oracle
-///   answers; one in [`FAULT_RATE`] carries a fault and is refused.
-fn random_question(g: &mut Generator) -> String {
+/// * Returns a query of one of the eight kinds that the oracle
+///   evaluates; one in [`FAULT_RATE`] carries a fault and is refused.
+fn random_query(g: &mut Generator) -> String {
     let source = g.pick(&[Source::Near, Source::Near, Source::Edge, Source::Mixed]);
     let relation = g.pick(&protocol::RELATIONS).0.to_string();
     let mut words = match g.draw_below(12) {
@@ -358,17 +358,17 @@ fn random_question(g: &mut Generator) -> String {
     words.join(" ")
 }
 
-/// The questions drawn at random.
+/// The queries drawn at random.
 ///
-/// * Returns [`RANDOM_QUESTION_COUNT`] questions, the same in every run.
-fn random_questions() -> Vec<String> {
+/// * Returns [`RANDOM_QUERY_COUNT`] queries, the same in every run.
+fn random_queries() -> Vec<String> {
     let mut g = Generator(SEED);
-    (0..RANDOM_QUESTION_COUNT)
-        .map(|_| random_question(&mut g))
+    (0..RANDOM_QUERY_COUNT)
+        .map(|_| random_query(&mut g))
         .collect()
 }
 
-/// The questions about chronons that are near one another.
+/// The queries about chronons that are near one another.
 ///
 /// Each of the eight chronons of two intervals is 1, 2 or 3, so any two of
 /// them are equal, adjacent or one apart, which are the three cases that
@@ -376,8 +376,8 @@ fn random_questions() -> Vec<String> {
 /// interval that ends before it starts.
 ///
 /// * Returns 3^8 arrangements, each asked of the 13 relations.
-fn near_questions() -> Vec<String> {
-    let mut questions = Vec::new();
+fn near_queries() -> Vec<String> {
+    let mut queries = Vec::new();
     for arrangement in 0..3_u32.pow(8) {
         let mut rest = arrangement;
         let chronons: Vec<String> = (0..8)
@@ -389,28 +389,28 @@ fn near_questions() -> Vec<String> {
             .collect();
         let chronons = chronons.join(" ");
         for (relation, _) in protocol::RELATIONS {
-            questions.push(format!("holds {relation} {chronons}"));
+            queries.push(format!("holds {relation} {chronons}"));
         }
     }
-    questions
+    queries
 }
 
 /// Asks the oracle.
 ///
-/// The questions go through a file, not a pipe: with a pipe the oracle
-/// would stop writing answers that nobody reads yet while this test still
-/// writes questions, and both would wait for ever.
+/// The queries go through a file, not a pipe: with a pipe the oracle
+/// would stop writing results that nobody reads yet while this test still
+/// writes queries, and both would wait for ever.
 ///
-/// * `name` -- names the file of the questions under the directory that
+/// * `name` -- names the file of the queries under the directory that
 ///   cargo gives the tests; two tests that run at once need two names.
-/// * `questions` -- one a line, none with a line break in it.
+/// * `queries` -- one a line, none with a line break in it.
 ///
-/// * Returns the lines that the oracle wrote, one for each question.
+/// * Returns the lines that the oracle wrote, one for each query.
 ///
 /// # Panics
 ///
 /// If the oracle is not built, cannot be run, or fails.
-fn oracle_answers(name: &str, questions: &[String]) -> Vec<String> {
+fn oracle_results(name: &str, queries: &[String]) -> Vec<String> {
     assert!(
         Path::new(ORACLE).is_file(),
         "the oracle is not built: there is no {ORACLE}; run `make` at the root of the repository \
@@ -418,10 +418,10 @@ fn oracle_answers(name: &str, questions: &[String]) -> Vec<String> {
     );
 
     let path = Path::new(env!("CARGO_TARGET_TMPDIR")).join(format!("{name}.txt"));
-    let mut text = questions.join("\n");
+    let mut text = queries.join("\n");
     text.push('\n');
-    fs::write(&path, text).expect("the questions can be written");
-    let input = File::open(&path).expect("the questions can be read back");
+    fs::write(&path, text).expect("the queries can be written");
+    let input = File::open(&path).expect("the queries can be read back");
 
     let output = Command::new(ORACLE)
         .stdin(Stdio::from(input))
@@ -433,41 +433,41 @@ fn oracle_answers(name: &str, questions: &[String]) -> Vec<String> {
         String::from_utf8_lossy(&output.stderr)
     );
 
-    let answers = String::from_utf8(output.stdout).expect("the oracle writes UTF-8");
-    answers.lines().map(str::to_string).collect()
+    let results = String::from_utf8(output.stdout).expect("the oracle writes UTF-8");
+    results.lines().map(str::to_string).collect()
 }
 
-/// Compares the answers of the crate with those of the oracle.
+/// Compares the results of the crate with those of the oracle.
 ///
-/// * `name` -- as for [`oracle_answers`].
-/// * `questions` -- as for [`oracle_answers`].
+/// * `name` -- as for [`oracle_results`].
+/// * `queries` -- as for [`oracle_results`].
 ///
 /// # Panics
 ///
-/// If any answer differs. The message counts the differences and shows the
-/// first [`SHOWN_DIFFERENCE_COUNT`] with both answers.
-fn compare_answers(name: &str, questions: &[String]) {
-    let answers = oracle_answers(name, questions);
+/// If any result differs. The message counts the differences and shows the
+/// first [`SHOWN_DIFFERENCE_COUNT`] with both results.
+fn compare_results(name: &str, queries: &[String]) {
+    let results = oracle_results(name, queries);
     assert_eq!(
-        answers.len(),
-        questions.len(),
-        "the oracle did not write one line for each question"
+        results.len(),
+        queries.len(),
+        "the oracle did not write one line for each query"
     );
 
-    let differences: Vec<String> = questions
+    let differences: Vec<String> = queries
         .iter()
-        .zip(&answers)
-        .filter_map(|(question, oracle)| {
-            let crate_answer = protocol::answer_line(question);
-            (crate_answer != *oracle)
-                .then(|| format!("{question}\n  oracle: {oracle}\n  crate:  {crate_answer}"))
+        .zip(&results)
+        .filter_map(|(query, oracle)| {
+            let crate_result = protocol::result_line(query);
+            (crate_result != *oracle)
+                .then(|| format!("{query}\n  oracle: {oracle}\n  crate:  {crate_result}"))
         })
         .collect();
     assert!(
         differences.is_empty(),
-        "{} of {} answers differ; the first of them:\n{}",
+        "{} of {} results differ; the first of them:\n{}",
         differences.len(),
-        questions.len(),
+        queries.len(),
         differences[..differences.len().min(SHOWN_DIFFERENCE_COUNT)].join("\n")
     );
 }
@@ -475,11 +475,11 @@ fn compare_answers(name: &str, questions: &[String]) {
 /// Every relation on every arrangement of near chronons.
 #[test]
 fn the_crate_agrees_with_the_oracle_on_near_chronons() {
-    compare_answers("near_questions", &near_questions());
+    compare_results("near_queries", &near_queries());
 }
 
-/// Questions of every kind, drawn at random.
+/// Queries of every kind, drawn at random.
 #[test]
-fn the_crate_agrees_with_the_oracle_on_random_questions() {
-    compare_answers("random_questions", &random_questions());
+fn the_crate_agrees_with_the_oracle_on_random_queries() {
+    compare_results("random_queries", &random_queries());
 }

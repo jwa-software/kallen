@@ -16,16 +16,16 @@ From KAllen Require Import Chronon.
 From KAllen Require Import Instant.
 From KAllen Require Import Interval.
 
-(* The 13 relations of Allen between two intervals, each answering in three
+(* The 13 relations of Allen between two intervals, each returning one of three
  * values. Time is counted in chronons and both ends of an interval belong to
  * it, so two intervals meet when the second starts at the chronon after the
  * end of the first, and one is before the other when a chronon lies between
  * them.
  *
- * A relation is a conjunction of comparisons of ends. Its answer is sound:
+ * A relation is a conjunction of comparisons of ends. Its result is sound:
  * [Kleene3.true] holds for every pair of worlds and [Kleene3.false] for
  * none. It is not complete: a conjunction can be [Kleene3.unknown] although
- * every pair of worlds agrees, because each comparison is answered alone.
+ * every pair of worlds agrees, because each comparison is evaluated alone.
  *)
 Module Allen. (* Allen *)
 
@@ -235,7 +235,7 @@ Qed.
 End falsity. (* before.falsity *)
 
 (* Exactness on determinate ends. For two intervals whose ends are single
- * chronons the answer is two-valued and coincides with the classical
+ * chronons the result is two-valued and coincides with the classical
  * relation on [a, b] and [c, d].
  *)
 (* before.determinate *)
@@ -405,7 +405,7 @@ Qed.
 End falsity. (* meets.falsity *)
 
 (* Exactness on determinate ends. For two intervals whose ends are single
- * chronons the answer is two-valued and coincides with the classical
+ * chronons the result is two-valued and coincides with the classical
  * relation on [a, b] and [c, d].
  *)
 (* meets.determinate *)
@@ -596,7 +596,7 @@ Qed.
 End falsity. (* overlaps.falsity *)
 
 (* Exactness on determinate ends. For two intervals whose ends are single
- * chronons the answer is two-valued and coincides with the classical
+ * chronons the result is two-valued and coincides with the classical
  * relation on [a, b] and [c, d].
  *)
 (* overlaps.determinate *)
@@ -755,7 +755,7 @@ Qed.
 End falsity. (* starts.falsity *)
 
 (* Exactness on determinate ends. For two intervals whose ends are single
- * chronons the answer is two-valued and coincides with the classical
+ * chronons the result is two-valued and coincides with the classical
  * relation on [a, b] and [c, d].
  *)
 (* starts.determinate *)
@@ -907,7 +907,7 @@ Qed.
 End falsity. (* during.falsity *)
 
 (* Exactness on determinate ends. For two intervals whose ends are single
- * chronons the answer is two-valued and coincides with the classical
+ * chronons the result is two-valued and coincides with the classical
  * relation on [a, b] and [c, d].
  *)
 (* during.determinate *)
@@ -1059,7 +1059,7 @@ Qed.
 End falsity. (* finishes.falsity *)
 
 (* Exactness on determinate ends. For two intervals whose ends are single
- * chronons the answer is two-valued and coincides with the classical
+ * chronons the result is two-valued and coincides with the classical
  * relation on [a, b] and [c, d].
  *)
 (* finishes.determinate *)
@@ -1211,7 +1211,7 @@ Qed.
 End falsity. (* equals.falsity *)
 
 (* Exactness on determinate ends. For two intervals whose ends are single
- * chronons the answer is two-valued and coincides with the classical
+ * chronons the result is two-valued and coincides with the classical
  * relation on [a, b] and [c, d].
  *)
 (* equals.determinate *)
@@ -1234,7 +1234,7 @@ Proof.
   ipso (Identity.reflexivity _).
 Qed.
 
-(* Symmetry. The relation is its own converse: the answer does not depend on
+(* Symmetry. The relation is its own converse: the result does not depend on
  * the order of the two intervals.
  *)
 (* equals.symmetry *)
@@ -1259,7 +1259,7 @@ Qed.
 End equals. (* equals *)
 
 (* The 13 relations as values, so that a law can speak of all of them and a
- * relation can be the answer of a function.
+ * relation can be the result of a function.
  *)
 Module Relation. (* Relation *)
 
@@ -1762,7 +1762,7 @@ Proof.
       (&conjunction _ _ (&implication _ _ &g5) (&implication _ _ &g6))).
 Qed.
 
-(* On determinate ends the answer of a relation is its test on the six
+(* On determinate ends the result of a relation is its test on the six
  * outcomes.
  *)
 (* comparison.evaluation *)

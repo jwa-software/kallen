@@ -2,10 +2,10 @@
  * SPDX-License-Identifier: MIT
  *)
 
-(* The oracle answers questions about intervals with the code extracted from
-   the proofs. It reads one question on each line of the standard input and
-   writes one answer on a line of the standard output, so another program
-   can compare its own answers with these.
+(* The oracle evaluates queries about intervals with the code extracted from
+   the proofs. It reads one query on each line of the standard input and
+   writes one result on a line of the standard output, so another program
+   can compare its own results with these.
 
    A chronon is written as an integer, an instant as its earliest and its
    latest chronon, an interval as its lower and its upper end, and a key as
@@ -13,8 +13,8 @@
 
 open KAllen
 
-(* A question that cannot be answered. The message goes out on the line of
-   the answer, after "error: ". *)
+(* A query that has no result. The message goes out on the line of
+   the result, after "error: ". *)
 exception Refusal of string
 
 let refuse message = raise (Refusal message)
@@ -186,7 +186,7 @@ let partial_date_time p year month day hour minute second microsecond offset =
        | _ -> None))
 ;;
 
-let answer words =
+let evaluate words =
   match words with
   | [ "holds"; r; a1; a2; a3; a4; b1; b2; b3; b4 ] ->
     kleene_text
@@ -284,7 +284,7 @@ let answer words =
      with
      | Some x, Some y -> kleene_text (comparison x y)
      | _ -> "none")
-  | _ -> refuse "not a question"
+  | _ -> refuse "not a query"
 ;;
 
 let words line = List.filter (fun word -> word <> "") (String.split_on_char ' ' line)
@@ -294,7 +294,7 @@ let () =
     while true do
       let line = input_line stdin in
       print_endline
-        (try answer (words line) with
+        (try evaluate (words line) with
          | Refusal message -> "error: " ^ message)
     done
   with

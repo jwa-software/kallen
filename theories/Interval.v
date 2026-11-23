@@ -401,7 +401,7 @@ End validity. (* validity *)
 
 Module construction. (* construction *)
 
-(* What [make] answers is valid, and its ends are the closed ends. *)
+(* What [make] returns is valid, and its ends are the closed ends. *)
 (* construction.specification *)
 Theorem specification
   : forall (b1 : Bound) (i1 : Instant) (i2 : Instant) (b2 : Bound) (i : Interval) .

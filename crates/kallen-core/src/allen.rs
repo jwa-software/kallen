@@ -1,19 +1,19 @@
 // SPDX-FileCopyrightText: Junzhe Wang <research@junzhewang.de>
 // SPDX-License-Identifier: MIT
 
-//! The 13 relations of Allen between two intervals, each answering in three
-//! values.
+//! The 13 relations of Allen between two intervals, each returning one of
+//! three values.
 //!
 //! Time is counted in chronons and both ends of an interval belong to it, so
 //! two intervals meet when the second starts at the chronon after the end of
 //! the first, and one is before the other when a chronon lies between them.
 //!
 //! A relation is a function of two intervals. [`Relation`] names the 13 as
-//! values, [`holds`] answers for a name, and [`classification`] names the
-//! relation between two intervals whose ends are known exactly.
+//! values, [`holds`] evaluates the one of a name, and [`classification`]
+//! names the relation between two intervals whose ends are known exactly.
 //!
 //! In the comments `x` is `[a, b]`, `y` is `[c, d]`, and `s` is the next
-//! chronon. An answer of `True` says that the relation holds for every pair
+//! chronon. A result of `True` says that the relation holds for every pair
 //! of chronons the two intervals stand for, and `False` that it holds for
 //! none.
 
@@ -253,7 +253,7 @@ impl Relation {
 /// * `x` -- the interval the relation is read from.
 /// * `y` -- the interval the relation is read to.
 ///
-/// * Returns the answer of the function that `r` names.
+/// * Returns the result of the function that `r` names.
 pub fn holds(r: Relation, x: Interval, y: Interval) -> Kleene3 {
     match r {
         Relation::Before => before(x, y),

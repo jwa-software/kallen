@@ -130,7 +130,7 @@ Definition is_finite := fun (c : Chronon) .
   (Comparable.le compare Min c && Comparable.le compare c Max)%bool.
 
 (* The next chronon. An infinity is its own next chronon. The latest finite
- * chronon has none: the step from it answers [None].
+ * chronon has none: the step from it returns [None].
  *)
 (* [Chronon -> Option Chronon] *)
 Definition successor := fun (c : Chronon) .

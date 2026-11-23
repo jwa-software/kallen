@@ -97,7 +97,7 @@ pub(crate) unsafe fn interval_argument(fcinfo: pg_sys::FunctionCallInfo, i: usiz
     //     is an `i64`.
     //   - Alignment: `read_unaligned` asks for none.
     // What nothing here can check is that the argument is a
-    // `kallen_interval` at all; the caller answers for that.
+    // `kallen_interval` at all; the caller guarantees that.
     let s = unsafe {
         argument(fcinfo, i)
             .cast_mut_ptr::<Stored>()

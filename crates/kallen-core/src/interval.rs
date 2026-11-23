@@ -14,7 +14,7 @@ use crate::kleene3::Kleene3;
 /// The lower end and the upper end: four chronons, 32 bytes.
 ///
 /// The type does not ask that the interval is valid: [`Interval::is_valid`]
-/// tests it, and [`Interval::make`] answers only valid intervals.
+/// tests it, and [`Interval::make`] returns only valid intervals.
 ///
 /// Like an instant it has no `==`: whether two intervals are equal is the
 /// relation [`crate::allen::equals`].

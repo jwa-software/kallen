@@ -12,7 +12,7 @@ use kallen_core::{Relation, allen};
 use pgrx::pg_sys;
 use pgrx::prelude::*;
 
-use crate::datum::{boolean, boolean_datum, function_info};
+use crate::datum::{boolean_datum, function_info};
 use crate::interval::interval_argument;
 
 /// Answers a relation for a call.
@@ -21,8 +21,8 @@ use crate::interval::interval_argument;
 ///   is read from, then the one it is read to.
 /// * `r` -- the relation asked about.
 ///
-/// * Returns [`allen::holds`] of the two intervals, as [`boolean`] and
-///   [`boolean_datum`] hand it over.
+/// * Returns [`allen::holds`] of the two intervals, as
+///   [`kallen_core::Kleene3::to_bool`] and [`boolean_datum`] hand it over.
 ///
 /// # Safety
 ///
@@ -36,7 +36,7 @@ unsafe fn allen_datum(fcinfo: pg_sys::FunctionCallInfo, r: Relation) -> pg_sys::
     let (x, y) = unsafe { (interval_argument(fcinfo, 0), interval_argument(fcinfo, 1)) };
     // SAFETY: `boolean_datum` needs the pointer of the call, which the
     // caller of this function passes.
-    unsafe { boolean_datum(fcinfo, boolean(allen::holds(r, x, y))) }
+    unsafe { boolean_datum(fcinfo, allen::holds(r, x, y).to_bool()) }
 }
 
 /// Declares the function of SQL for one relation of Allen, with the record
@@ -169,8 +169,6 @@ pub(crate) mod tests {
     use kallen_core::{Kleene3, Relation, allen, literal};
     use pgrx::prelude::*;
 
-    use crate::datum::boolean;
-
     /// The statement that asks one relation about two literals.
     ///
     /// * `$name` -- the name of the relation in the core, as a string
@@ -265,7 +263,7 @@ pub(crate) mod tests {
             let y = format!("[{b1}..{b2}, {b3}..{b4}]");
             let answer = Spi::get_one_with_args::<bool>(select, &[x.as_str().into(), y.into()])
                 .expect("the statement runs");
-            assert_eq!(answer, boolean(expected), "{question}");
+            assert_eq!(answer, expected.to_bool(), "{question}");
             asked += 1;
         }
         assert!(asked > 0);
@@ -318,7 +316,7 @@ pub(crate) mod tests {
                 let to = literal::read_interval(&y).expect("a literal");
                 for (place, (name, relation, _)) in RELATIONS.iter().enumerate() {
                     let answer = row.get::<bool>(place + 3).expect("a column");
-                    let expected = boolean(allen::holds(*relation, from, to));
+                    let expected = allen::holds(*relation, from, to).to_bool();
                     assert_eq!(answer, expected, "{name} {x} {y}");
                 }
                 pairs += 1;
@@ -351,6 +349,6 @@ pub(crate) mod tests {
     #[pg_test]
     fn a_null_interval_gives_a_null_answer() {
         let answer = Spi::get_one::<bool>("SELECT allen_before(NULL, '[1, 2]')");
-        assert_eq!(answer, Ok(boolean(Kleene3::Unknown)));
+        assert_eq!(answer, Ok(Kleene3::Unknown.to_bool()));
     }
 }

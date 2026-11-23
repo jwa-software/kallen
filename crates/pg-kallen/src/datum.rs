@@ -8,13 +8,11 @@
 //! takes one datum back. [`argument`] and [`text_argument`] read the call,
 //! [`text_datum`] and [`boolean_datum`] make the datum, and
 //! `function_info!` declares the record that PostgreSQL looks up before the
-//! first call. [`report_read_error`] and [`boolean`] are the two places
-//! where a value of the core becomes what PostgreSQL knows: an error, and a
-//! `boolean` that may be null.
+//! first call. [`report_read_error`] turns a text that the core did not
+//! read into an error of PostgreSQL.
 
 use std::ffi::{CStr, CString, c_char};
 
-use kallen_core::Kleene3;
 use kallen_core::literal::ReadError;
 use pgrx::pg_sys;
 use pgrx::prelude::*;
@@ -186,25 +184,14 @@ pub(crate) fn report_read_error(type_name: &str, text: &str, error: ReadError) -
     }
 }
 
-/// The `boolean` of SQL for a truth value.
-///
-/// * `v` -- the answer of a relation.
-///
-/// * Returns `None`, the null of SQL, for `Unknown`. Null is how SQL writes
-///   a truth value that is not known, and its `AND`, `OR` and `NOT` treat
-///   it as the logic of Kleene treats `Unknown`.
-pub(crate) fn boolean(v: Kleene3) -> Option<bool> {
-    match v {
-        Kleene3::True => Some(true),
-        Kleene3::False => Some(false),
-        Kleene3::Unknown => None,
-    }
-}
-
 /// Hands a `boolean` of SQL to PostgreSQL.
 ///
 /// * `fcinfo` -- the call; its mark for a null result is set for `None`.
-/// * `b` -- the value, `None` for null.
+/// * `b` -- the value, `None` for null. It is what
+///   [`kallen_core::Kleene3::to_bool`] gives for an answer, with `None` for
+///   `Unknown`: null is how SQL writes a truth value that is not known,
+///   and its `AND`, `OR` and `NOT` treat it as the logic of Kleene treats
+///   `Unknown`.
 ///
 /// * Returns the value as PostgreSQL takes a `boolean`, which is passed by
 ///   value; for null the datum counts for nothing and is zero.

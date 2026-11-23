@@ -12,7 +12,8 @@
 //! here; this crate moves the bytes between PostgreSQL and the core.
 //!
 //! A relation answers in three values, and so does a `boolean` of SQL,
-//! which may be null: `datum::boolean` maps `Unknown` to null. The logic of SQL
+//! which may be null: [`kallen_core::Kleene3::to_bool`] gives `None` for
+//! `Unknown`, and `None` is handed over as null. The logic of SQL
 //! over `AND`, `OR` and `NOT` is the strong logic of Kleene, so a condition
 //! built from these functions is evaluated by PostgreSQL as the core would
 //! evaluate it. `WHERE f(x, y)` keeps the rows where the relation is `True`,

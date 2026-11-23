@@ -20,8 +20,8 @@ Reserved Notation "x =] y"
   (at level 70, no associativity).
 
 (* An instant is a time point that is known only up to a range: the earliest
- * and the latest chronon it can be. A comparison of two instants answers in
- * three values, and it is [unknown] when the two ranges do not decide it.
+ * and the latest chronon it can be. A comparison of two instants returns one
+ * of three values, and it is [unknown] when the two ranges do not decide it.
  *)
 Module Instant. (* Instant *)
 
@@ -72,7 +72,7 @@ Definition Completion := fun (i : Instant) (c : Chronon) .
 Definition Refines := fun (i1 : Instant) (i2 : Instant) .
   earliest i2 <= earliest i1 /\ latest i1 <= latest i2.
 
-(* The order of information, as [Kleene3] writes it for an answer: [i1 [= i2]
+(* The order of information, as [Kleene3] writes it for a result: [i1 [= i2]
  * says that [i1] is known no better than [i2], which is that [i2] refines
  * [i1].
  *)
@@ -759,7 +759,7 @@ Qed.
 
 End falsity. (* lt.falsity *)
 
-(* Between two determinate instants the answer is never [Kleene3.unknown]. *)
+(* Between two determinate instants the result is never [Kleene3.unknown]. *)
 (* lt.determinate *)
 Theorem determinate
   : forall (c1 : Chronon) (c2 : Chronon) .

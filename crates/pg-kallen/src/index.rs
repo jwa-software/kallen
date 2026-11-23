@@ -204,11 +204,11 @@ unsafe fn entry_key(entry: *const pg_sys::GISTENTRY) -> Key {
     // SAFETY: two operations, the read of a field through `entry` and the
     // call of `key_at`.
     // - The read needs a pointer that is not null, is aligned, and points
-    //   to a `GISTENTRY`; the caller answers for that, as the section on
+    //   to a `GISTENTRY`; the caller guarantees that, as the section on
     //   safety above asks. PostgreSQL does not write the entry while a
     //   support function runs: a backend has one thread.
     // - `key_at` needs a pointer to the 64 bytes of a `kallen_key`. The
-    //   caller answers for the key being one, and PostgreSQL passes a
+    //   caller guarantees that the key is one, and PostgreSQL passes a
     //   value of a type that is not passed by value as such a pointer.
     unsafe { key_at((*entry).key) }
 }
@@ -247,7 +247,7 @@ unsafe fn vector_keys(vector: *const pg_sys::GistEntryVector, first: usize) -> V
         .iter()
         // SAFETY: `entry_key` needs a pointer to a `GISTENTRY` of the call
         // whose key is a `kallen_key`. The pointer comes from a reference
-        // into the slice above, and the caller answers for the keys from
+        // into the slice above, and the caller guarantees the keys from
         // `first` on, as the section on safety above asks.
         .map(|entry| unsafe { entry_key(entry) })
         .collect()
@@ -386,12 +386,12 @@ function_info!(pg_finfo_kallen_gist_consistent);
 ///
 /// * `fcinfo` -- five arguments: an entry of the index; the query, a
 ///   `kallen_query`; the strategy number of the operator; the type of the
-///   query, not read; and a place for the answer to "must the rows found
+///   query, not read; and a place for the result of "must the rows found
 ///   be tested again".
 ///
 /// * Returns [`index::is_consistent`] for the key of the entry, in the
 ///   mode of the operator, as a `boolean` of SQL. It writes `false` to the
-///   place for the second test: on the key of one row the answer is the
+///   place for the second test: on the key of one row the result is the
 ///   match itself.
 ///
 /// # Safety
@@ -505,9 +505,9 @@ function_info!(pg_finfo_kallen_gist_penalty);
 /// What it costs a subtree to take one more row.
 ///
 /// * `fcinfo` -- three arguments: the entry of the subtree, the entry to
-///   add, and a place for the answer.
+///   add, and a place for the result.
 ///
-/// * Returns the place for the answer, after writing [`penalty`] of the
+/// * Returns the place for the result, after writing [`penalty`] of the
 ///   two keys to it.
 ///
 /// # Safety
@@ -633,13 +633,13 @@ function_info!(pg_finfo_kallen_gist_same);
 
 /// Whether two keys are the same key.
 ///
-/// It compares the chronons, which is a question about what is stored and
-/// not about time: whether two intervals are the same interval is the
-/// relation `equals`, and a key has no such question.
+/// It compares the chronons, which says something about what is stored and
+/// nothing about time: whether two intervals are the same interval is the
+/// relation `equals`, and a key has no such relation.
 ///
-/// * `fcinfo` -- three arguments: two keys, and a place for the answer.
+/// * `fcinfo` -- three arguments: two keys, and a place for the result.
 ///
-/// * Returns the place for the answer, after writing to it whether the
+/// * Returns the place for the result, after writing to it whether the
 ///   eight chronons of the one are those of the other.
 ///
 /// # Safety
@@ -777,8 +777,8 @@ mod tests {
     /// * `$name` -- the name of the relation in the core, as a string
     ///   literal. The interval of the query is the parameter.
     ///
-    /// The answer is the number of rows, a colon, and a digest of their
-    /// `id`s in order, so two answers are equal when the same rows were
+    /// The result is the number of rows, a colon, and a digest of their
+    /// `id`s in order, so two results are equal when the same rows were
     /// found.
     macro_rules! found_select {
         ($operator:literal, $name:literal) => {
@@ -861,10 +861,10 @@ mod tests {
             .expect("rows with no interval");
     }
 
-    /// The number of rows in an answer of a statement of
+    /// The number of rows in a result of a statement of
     /// [`FOUND_SELECTS`].
     ///
-    /// * `found` -- the answer.
+    /// * `found` -- the result.
     ///
     /// * Returns the number before the colon.
     fn count(found: &str) -> i64 {
@@ -872,7 +872,7 @@ mod tests {
             .split(':')
             .next()
             .and_then(|number| number.parse().ok())
-            .expect("an answer starts with the number of rows")
+            .expect("a result starts with the number of rows")
     }
 
     /// For every relation, both operators and every query, a search
@@ -889,11 +889,11 @@ mod tests {
                     Spi::run(WITHOUT_INDEX).expect("the settings are known");
                     let read = Spi::get_one_with_args::<String>(select, &[query.into()])
                         .expect("the statement runs")
-                        .expect("an answer");
+                        .expect("a result");
                     Spi::run(WITH_INDEX).expect("the settings are known");
                     let searched = Spi::get_one_with_args::<String>(select, &[query.into()])
                         .expect("the statement runs")
-                        .expect("an answer");
+                        .expect("a result");
                     assert_eq!(searched, read, "{select} with {query}");
                     counts[place] = count(&read);
                 }

@@ -374,5 +374,5 @@ error: not a comparison: same
 error: not a relation: within
 error: not an operator: precedes
 error: not a chronon: 1000000000000000001
-error: not a question
+error: not a query
 error: not a number: x

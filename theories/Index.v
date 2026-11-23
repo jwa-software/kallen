@@ -83,7 +83,7 @@ Definition may_match :=
   fun (r : Allen.Relation) (x : Interval) (q : Interval) .
   Kleene3.is_not_false (Allen.holds r x q).
 
-(* Whether [x] is an answer to the search for the intervals in relation [r]
+(* Whether [x] is a result of the search for the intervals in relation [r]
  * to [q].
  *)
 (* [Mode -> Allen.Relation -> Interval -> Interval -> Bool] *)
@@ -167,8 +167,8 @@ End covering. (* covering *)
 Module consistency. (* consistency *)
 
 (* Soundness of the search. A subtree whose key covers a matching interval
- * is searched: no valid interval that answers a search with a valid query is
- * lost by leaving subtrees out.
+ * is searched: no valid interval that is a result of a search with a valid
+ * query is lost by leaving subtrees out.
  *)
 (* consistency.soundness *)
 Theorem soundness

@@ -126,7 +126,7 @@ pub fn last_microsecond(p: Precision, u: u64) -> u64 {
 ///
 /// * Returns the earliest time that agrees with `t` down to `p`. The
 ///   fields stay in range, so the time is always made and `t` is never
-///   the answer for want of one.
+///   the result for want of one.
 pub fn first_time(p: Precision, t: Time) -> Time {
     Time::make(
         select(Precision::Hour, p, t.hour(), 0),

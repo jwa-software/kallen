@@ -38,13 +38,13 @@
 //! whole literal.
 //!
 //! Reading takes an end as it is written, `[` or `]` for a closed end and
-//! `(` or `)` for an open one, and answers only valid intervals, through
+//! `(` or `)` for an open one, and returns only valid intervals, through
 //! [`Interval::make`]. Writing always writes closed ends, the form in which
 //! [`Interval`] holds them.
 //!
 //! A query is a relation with the interval on its right: `before [5, 7]`
-//! stands for the question whether an interval is before `[5, 7]`. It is a
-//! pair here and has no type of its own.
+//! asks of an interval whether it is before `[5, 7]`. It is a pair here and
+//! has no type of its own.
 //!
 //! Nothing here allocates: a writer writes into any [`Write`].
 

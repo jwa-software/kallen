@@ -8,11 +8,11 @@
 //!
 //! A `kallen_interval` is a [`kallen_core::Interval`], stored as its four
 //! chronons: 32 bytes and no header. Its text is the literal that
-//! [`kallen_core::literal`] reads and writes, and a relation is answered by
+//! [`kallen_core::literal`] reads and writes, and a relation is evaluated by
 //! [`kallen_core::allen::holds`], so nothing about an interval is decided
 //! here; this crate moves the bytes between PostgreSQL and the core.
 //!
-//! A relation answers in three values, and so does a `boolean` of SQL,
+//! A relation has one of three values, and so has a `boolean` of SQL,
 //! which may be null: [`kallen_core::Kleene3::to_bool`] gives `None` for
 //! `Unknown`, and `None` is handed over as null. The logic of SQL
 //! over `AND`, `OR` and `NOT` is the strong logic of Kleene, so a condition
@@ -21,13 +21,13 @@
 //! the mode `MustMatch`, and `WHERE f(x, y) IS NOT FALSE` those where it is
 //! not `False`, the mode `MayMatch`.
 //!
-//! The same two questions have an operator each, for an index to use. A
+//! The same two modes have an operator each, for an index to use. A
 //! relation with the interval on its right is a value of the second type,
 //! `kallen_query`, which the function of a relation builds when it gets
 //! one argument: `allen_before(y)`. `x @@ allen_before(y)` is `MustMatch`,
 //! whether `allen_before(x, y)` is `True`, and `x @~ allen_before(y)` is
 //! `MayMatch`, whether it is not `False`.
-//! Both answer `true` or `false` and never null. Two operators serve every
+//! Both return `true` or `false` and never null. Two operators serve every
 //! relation, where an operator for each relation in each mode would be 26
 //! names made of signs.
 //!

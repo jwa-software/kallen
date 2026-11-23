@@ -88,7 +88,7 @@ pub(crate) unsafe fn query_argument(
     //     bits is an `i64`.
     //   - Alignment: `read_unaligned` asks for none.
     // What nothing here can check is that the argument is a `kallen_query`
-    // at all; the caller answers for that.
+    // at all; the caller guarantees that.
     let s = unsafe {
         argument(fcinfo, i)
             .cast_mut_ptr::<StoredQuery>()
@@ -208,7 +208,7 @@ pub unsafe extern "C-unwind" fn kallen_query_out(
 ///
 /// In SQL the function has the name of the relation's own function and
 /// one argument where that one has two: `allen_before(y)` is the query
-/// that `allen_before(x, y)` answers for an `x`. A library cannot hold two
+/// that `allen_before(x, y)` evaluates for an `x`. A library cannot hold two
 /// functions of one name, so here it carries `_query` after it.
 ///
 /// * `$name` -- the function: `allen_`, the name of the relation in the
@@ -317,7 +317,7 @@ allen_query_function!(
     Relation::FinishedBy
 );
 
-/// Answers whether an interval matches a query, for a call.
+/// Evaluates whether an interval matches a query, for a call.
 ///
 /// * `fcinfo` -- the call: two arguments, a `kallen_interval` and a
 ///   `kallen_query`.
@@ -326,7 +326,7 @@ allen_query_function!(
 ///   is not `False`.
 ///
 /// * Returns [`index::is_match`] as a `boolean` of SQL. It is never null:
-///   either mode is a question with two answers.
+///   in either mode a row matches or it does not.
 ///
 /// # Safety
 ///
@@ -336,7 +336,7 @@ allen_query_function!(
 unsafe fn match_datum(fcinfo: pg_sys::FunctionCallInfo, m: Mode) -> pg_sys::Datum {
     // SAFETY: `interval_argument` and `query_argument` each need the
     // pointer of the call and an argument of their type; the caller of
-    // this function answers for the pointer and for both types, as the
+    // this function guarantees the pointer and both types, as the
     // section on safety above asks. A null or a missing argument is
     // refused inside `argument`.
     let (x, (r, y)) = unsafe { (interval_argument(fcinfo, 0), query_argument(fcinfo, 1)) };
@@ -525,7 +525,7 @@ mod tests {
 
     use crate::allen::tests::{RELATIONS, fill_near};
 
-    /// The two answers of the two operators for one relation, as columns.
+    /// The two results of the two operators for one relation, as columns.
     ///
     /// * `$name` -- the name of the relation in the core, as a string
     ///   literal.
@@ -541,7 +541,7 @@ mod tests {
         };
     }
 
-    /// Every pair of rows of the table `near`, with the answer of `@@` and
+    /// Every pair of rows of the table `near`, with the result of `@@` and
     /// then that of `@~` for each relation, in the order of [`RELATIONS`].
     const MATCH_SELECT: &str = concat!(
         "SELECT a.x::text, b.x::text, ",
@@ -574,7 +574,7 @@ mod tests {
     );
 
     /// On every pair of near intervals and for every relation, `@@` and
-    /// `@~` answer as the core does in the two modes.
+    /// `@~` return what the core returns in the two modes.
     #[pg_test]
     fn the_operators_agree_with_the_core_on_near_intervals() {
         let count = fill_near();

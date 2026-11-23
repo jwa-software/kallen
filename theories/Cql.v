@@ -25,15 +25,15 @@ From KAllen Require Import PartialDateTime.
 From KAllen Require Import Interval.
 From KAllen Require Import Allen.
 
-(* The operators of CQL between two intervals, each answering in three
+(* The operators of CQL between two intervals, each returning one of three
  * values. An operator is written from the clause that the CQL specification
  * gives for it, as comparisons of ends joined by [Kleene3.and] and
- * [Kleene3.or], and it has the laws of a relation of Allen: its answer is
+ * [Kleene3.or], and it has the laws of a relation of Allen: its result is
  * sound for every pair of worlds, and exact on determinate ends.
  *
  * The comparisons are those of chronons. CQL compares two boundaries of a
  * coarser precision at that precision; here such a boundary is an instant
- * whose chronon is not known, so an answer that CQL decides by precision can
+ * whose chronon is not known, so a result that CQL decides by precision can
  * be [Kleene3.unknown] here. The comparison by precision itself is [compare],
  * after the operators, with [equal], [less] and [less_or_equal] on it.
  *
@@ -248,7 +248,7 @@ Qed.
 End falsity. (* before.falsity *)
 
 (* Exactness on determinate ends. For two intervals whose ends are single
- * chronons the answer is two-valued and coincides with the classical
+ * chronons the result is two-valued and coincides with the classical
  * relation on [a, b] and [c, d].
  *)
 (* before.determinate *)
@@ -365,7 +365,7 @@ Qed.
 End falsity. (* same_or_before.falsity *)
 
 (* Exactness on determinate ends. For two intervals whose ends are single
- * chronons the answer is two-valued and coincides with the classical
+ * chronons the result is two-valued and coincides with the classical
  * relation on [a, b] and [c, d].
  *)
 (* same_or_before.determinate *)
@@ -461,7 +461,7 @@ Qed.
 End falsity. (* meets_before.falsity *)
 
 (* Exactness on determinate ends. For two intervals whose ends are single
- * chronons the answer is two-valued and coincides with the classical
+ * chronons the result is two-valued and coincides with the classical
  * relation on [a, b] and [c, d].
  *)
 (* meets_before.determinate *)
@@ -589,7 +589,7 @@ Qed.
 End falsity. (* meets.falsity *)
 
 (* Exactness on determinate ends. For two intervals whose ends are single
- * chronons the answer is two-valued and coincides with the classical
+ * chronons the result is two-valued and coincides with the classical
  * relation on [a, b] and [c, d].
  *)
 (* meets.determinate *)
@@ -746,7 +746,7 @@ Qed.
 End falsity. (* overlaps.falsity *)
 
 (* Exactness on determinate ends. For two intervals whose ends are single
- * chronons the answer is two-valued and coincides with the classical
+ * chronons the result is two-valued and coincides with the classical
  * relation on [a, b] and [c, d].
  *)
 (* overlaps.determinate *)
@@ -898,7 +898,7 @@ Qed.
 End falsity. (* overlaps_before.falsity *)
 
 (* Exactness on determinate ends. For two intervals whose ends are single
- * chronons the answer is two-valued and coincides with the classical
+ * chronons the result is two-valued and coincides with the classical
  * relation on [a, b] and [c, d].
  *)
 (* overlaps_before.determinate *)
@@ -1051,7 +1051,7 @@ Qed.
 End falsity. (* overlaps_after.falsity *)
 
 (* Exactness on determinate ends. For two intervals whose ends are single
- * chronons the answer is two-valued and coincides with the classical
+ * chronons the result is two-valued and coincides with the classical
  * relation on [a, b] and [c, d].
  *)
 (* overlaps_after.determinate *)
@@ -1204,7 +1204,7 @@ Qed.
 End falsity. (* starts.falsity *)
 
 (* Exactness on determinate ends. For two intervals whose ends are single
- * chronons the answer is two-valued and coincides with the classical
+ * chronons the result is two-valued and coincides with the classical
  * relation on [a, b] and [c, d].
  *)
 (* starts.determinate *)
@@ -1356,7 +1356,7 @@ Qed.
 End falsity. (* ends.falsity *)
 
 (* Exactness on determinate ends. For two intervals whose ends are single
- * chronons the answer is two-valued and coincides with the classical
+ * chronons the result is two-valued and coincides with the classical
  * relation on [a, b] and [c, d].
  *)
 (* ends.determinate *)
@@ -1508,7 +1508,7 @@ Qed.
 End falsity. (* includes.falsity *)
 
 (* Exactness on determinate ends. For two intervals whose ends are single
- * chronons the answer is two-valued and coincides with the classical
+ * chronons the result is two-valued and coincides with the classical
  * relation on [a, b] and [c, d].
  *)
 (* includes.determinate *)
@@ -1700,7 +1700,7 @@ Qed.
 End falsity. (* properly_includes.falsity *)
 
 (* Exactness on determinate ends. For two intervals whose ends are single
- * chronons the answer is two-valued and coincides with the classical
+ * chronons the result is two-valued and coincides with the classical
  * relation on [a, b] and [c, d].
  *)
 (* properly_includes.determinate *)
@@ -1735,12 +1735,12 @@ End properly_includes. (* properly_includes *)
 (* The comparison of two date-times as the CQL specification states it, by
  * precision. It is not the comparison of this development, which is that of
  * the instants of the two values; it is here so that the two can be told
- * apart where they answer differently.
+ * apart where their results differ.
  *
  * CQL goes through the fields from the year down. Two fields that are both
  * written and differ decide; two that are the same lead to the next field;
  * a field that only one of the two values writes ends the comparison with
- * no answer; a field that neither writes, or the end of the fields, ends it
+ * no result; a field that neither writes, or the end of the fields, ends it
  * as a tie. The second and its fraction are one field, and a fraction that
  * is not written counts as zero.
  *
@@ -1751,7 +1751,7 @@ End properly_includes. (* properly_includes *)
  *)
 
 (* One step, for the field of [unit]: [c] compares the two fields, and [rest]
- * is the answer of the finer fields.
+ * is the result of the finer fields.
  *)
 (* [Precision -> Precision -> Precision -> Comparison -> Option Comparison
  *  -> Option Comparison]
@@ -1848,10 +1848,10 @@ Module narrowing. (* equal.narrowing *)
 
 (* [Kleene3.true] of [equal] does not survive narrowing, as it does for every
  * operator above. Take the 3rd and the 20th of May 2026. Read only down to
- * the month, both are May 2026, and [equal] answers [Kleene3.true]: a tie at
+ * the month, both are May 2026, and [equal] returns [Kleene3.true]: a tie at
  * the month, where both values stop. Each day narrows its month, by
  * [PartialDateTime.truncation.refinement], and of the two days [equal]
- * answers [Kleene3.false].
+ * returns [Kleene3.false].
  *)
 (* equal.narrowing.counterexample *)
 Theorem counterexample

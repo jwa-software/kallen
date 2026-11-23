@@ -1,18 +1,18 @@
 // SPDX-FileCopyrightText: Junzhe Wang <research@junzhewang.de>
 // SPDX-License-Identifier: MIT
 
-//! The operators of CQL between two intervals, each answering in three
+//! The operators of CQL between two intervals, each returning one of three
 //! values.
 //!
 //! An operator is written from the clause that the CQL specification gives
 //! for it. The comparisons are those of chronons. CQL compares two
 //! boundaries of a coarser precision at that precision; here such a boundary
-//! is an instant whose chronon is not known, so an answer that CQL decides
+//! is an instant whose chronon is not known, so a result that CQL decides
 //! by precision can be `Unknown` here.
 //!
 //! Equality of two intervals in CQL is [`crate::allen::equals`].
 //!
-//! In the comments `x` is `[a, b]` and `y` is `[c, d]`. An answer of `True`
+//! In the comments `x` is `[a, b]` and `y` is `[c, d]`. A result of `True`
 //! says that the clause holds for every pair of chronons the two intervals
 //! stand for, and `False` that it holds for none.
 //!
@@ -20,7 +20,7 @@
 //! precision, as the CQL specification states it: [`compare`], and on it
 //! [`equal`], [`less`] and [`less_or_equal`]. It is not the comparison of
 //! this crate, which is that of the instants of the two values; it is here
-//! so that the two can be told apart where they answer differently. Of two
+//! so that the two can be told apart where their results differ. Of two
 //! values that are both May 2026 it says that they are equal, where the
 //! instants say `Unknown`.
 
@@ -62,7 +62,7 @@ pub fn same_or_before(x: Interval, y: Interval) -> Kleene3 {
 /// * `x` -- the earlier interval, `[a, b]`.
 /// * `y` -- the later interval, `[c, d]`.
 ///
-/// * Returns the answer of the relation of Allen, [`allen::meets`].
+/// * Returns the result of the relation of Allen, [`allen::meets`].
 pub fn meets_before(x: Interval, y: Interval) -> Kleene3 {
     allen::meets(x, y)
 }
@@ -221,7 +221,7 @@ pub fn properly_included_in(x: Interval, y: Interval) -> Kleene3 {
 /// * `p2` -- the precision of the second value.
 /// * `c` -- the field of the first value against that of the second; it
 ///   counts only when both values write the field.
-/// * `rest` -- the answer of the finer fields.
+/// * `rest` -- the result of the finer fields.
 ///
 /// * Returns `c` when both values write the field and it differs, and
 ///   `rest` when it is the same; `None` when only one of the two writes
@@ -254,7 +254,7 @@ pub fn compare_field(
 ///
 /// The second and its fraction are one field, and a fraction that is not
 /// written counts as zero. The fields are compared as they are written, so
-/// the answer is that of CQL for two values of one offset; for different
+/// the result is that of CQL for two values of one offset; for different
 /// offsets CQL first moves both to the offset of the request that is being
 /// evaluated, which is not a part of either value.
 ///

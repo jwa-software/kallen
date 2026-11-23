@@ -18,6 +18,8 @@
 #                   PostgreSQL 18 of cargo-pgrx
 #   make load       load the synthetic patients into a database of that
 #                   PostgreSQL
+#   make measure    build the index over the loaded patients and time a
+#                   list of queries with it and without it
 #
 # The Rocq and OCaml commands run under `opam exec`, so that the dune, the
 # Rocq and the ocamlformat of the active switch are used whether or not the
@@ -40,7 +42,7 @@ SEED ?= 1983
 # The database that `make load` fills.
 DATABASE ?= kallen_benchmark
 
-.PHONY: build test lint fmt fmt-check doc clean opam deps data install load
+.PHONY: build test lint fmt fmt-check doc clean opam deps data install load measure
 
 build:
 	$(OPAM_EXEC) dune build
@@ -143,3 +145,12 @@ load:
 		|| "$$bin/createdb" --host localhost --port 28818 -- "$(DATABASE)"; } && \
 	"$$bin/psql" --host localhost --port 28818 --dbname "$(DATABASE)" \
 		--set ON_ERROR_STOP=1 --single-transaction --file benchmarks/load.sql
+
+# Runs benchmarks/measure_index.sql in the database that `make load` filled.
+# What it measures is the library that is installed at that moment, so
+# `make install` has to be the last thing that installed one.
+measure:
+	$(CARGO) pgrx start pg18 --package pg-kallen
+	"$$(dirname "$$($(CARGO) pgrx info pg-config pg18)")/psql" \
+		--host localhost --port 28818 --dbname "$(DATABASE)" \
+		--set ON_ERROR_STOP=1 --file benchmarks/measure_index.sql

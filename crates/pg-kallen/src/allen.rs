@@ -4,7 +4,7 @@
 //! The 13 relations of Allen as functions of SQL.
 //!
 //! `allen_before(x, y)` and its fellows take two `kallen_interval`s and
-//! answer a `boolean` of SQL that is null for `Unknown`. Each is
+//! return a `boolean` of SQL that is null for `Unknown`. Each is
 //! [`kallen_core::allen::holds`] for its relation; `allen_function!`
 //! declares them.
 
@@ -15,7 +15,7 @@ use pgrx::prelude::*;
 use crate::datum::{boolean_datum, function_info};
 use crate::interval::interval_argument;
 
-/// Answers a relation for a call.
+/// Evaluates a relation for a call.
 ///
 /// * `fcinfo` -- the call: two arguments, the interval that the relation
 ///   is read from, then the one it is read to.
@@ -31,7 +31,7 @@ use crate::interval::interval_argument;
 unsafe fn allen_datum(fcinfo: pg_sys::FunctionCallInfo, r: Relation) -> pg_sys::Datum {
     // SAFETY: `interval_argument`, called twice, needs the pointer of the
     // call and an argument that is a `kallen_interval`; the caller of this
-    // function answers for both, as the section on safety above asks. A
+    // function guarantees both, as the section on safety above asks. A
     // null or a missing argument is refused inside `argument`.
     let (x, y) = unsafe { (interval_argument(fcinfo, 0), interval_argument(fcinfo, 1)) };
     // SAFETY: `boolean_datum` needs the pointer of the call, which the
@@ -102,8 +102,8 @@ allen_function!(
     Relation::FinishedBy
 );
 
-// STRICT makes a null interval give a null answer without a call, which is
-// the right answer: of an interval that is not known nothing is known.
+// STRICT makes a null interval give a null result without a call, which is
+// the right result: of an interval that is not known nothing is known.
 pgrx::extension_sql!(
     r#"
 CREATE FUNCTION allen_before(kallen_interval, kallen_interval) RETURNS boolean
@@ -215,7 +215,7 @@ pub(crate) mod tests {
         ),
     ];
 
-    /// Every pair of rows of the table `near`, with the 13 answers in the
+    /// Every pair of rows of the table `near`, with the 13 results in the
     /// order of [`RELATIONS`].
     const NEAR_SELECT: &str = "
         SELECT a.x::text, b.x::text,
@@ -226,30 +226,30 @@ pub(crate) mod tests {
                allen_contains(a.x, b.x), allen_finished_by(a.x, b.x)
         FROM near a, near b";
 
-    /// The questions of the fixtures of the oracle, one a line.
+    /// The lines of the fixtures that the oracle is asked.
     pub(crate) const INPUT: &str = include_str!(concat!(
         env!("CARGO_MANIFEST_DIR"),
         "/../../oracle/fixtures/input.txt"
     ));
 
-    /// The answers that the fixtures expect, in the lines of [`INPUT`].
+    /// The results that the fixtures expect, in the lines of [`INPUT`].
     pub(crate) const EXPECTED: &str = include_str!(concat!(
         env!("CARGO_MANIFEST_DIR"),
         "/../../oracle/fixtures/expected.txt"
     ));
 
-    /// The functions of SQL give the answers that the fixtures of the
+    /// The functions of SQL give the results that the fixtures of the
     /// oracle expect, which were worked out apart from the oracle and from
     /// the core.
     #[pg_test]
-    fn the_relations_answer_the_fixtures_of_the_oracle() {
+    fn the_relations_return_the_results_of_the_fixtures() {
         let mut asked = 0;
-        for (question, expected) in INPUT.lines().zip(EXPECTED.lines()) {
-            let words: Vec<&str> = question.split_whitespace().collect();
+        for (line, expected) in INPUT.lines().zip(EXPECTED.lines()) {
+            let words: Vec<&str> = line.split_whitespace().collect();
             let ["holds", name, a1, a2, a3, a4, b1, b2, b3, b4] = words.as_slice() else {
                 continue;
             };
-            // A question that the oracle refuses names no relation or no
+            // A line that the oracle refuses names no relation or no
             // chronon, so there is nothing to ask in SQL.
             let expected = match expected {
                 "true" => Kleene3::True,
@@ -263,9 +263,9 @@ pub(crate) mod tests {
                 .expect("a relation");
             let x = format!("[{a1}..{a2}, {a3}..{a4}]");
             let y = format!("[{b1}..{b2}, {b3}..{b4}]");
-            let answer = Spi::get_one_with_args::<bool>(select, &[x.as_str().into(), y.into()])
+            let result = Spi::get_one_with_args::<bool>(select, &[x.as_str().into(), y.into()])
                 .expect("the statement runs");
-            assert_eq!(answer, expected.to_bool(), "{question}");
+            assert_eq!(result, expected.to_bool(), "{line}");
             asked += 1;
         }
         assert!(asked > 0);
@@ -302,7 +302,7 @@ pub(crate) mod tests {
     }
 
     /// On every pair of valid intervals whose chronons are 1, 2 or 3, the
-    /// functions of SQL answer as the core does.
+    /// functions of SQL return what the core returns.
     #[pg_test]
     fn the_relations_agree_with_the_core_on_near_intervals() {
         let count = fill_near();
@@ -317,9 +317,9 @@ pub(crate) mod tests {
                 let from = literal::read_interval(&x).expect("a literal");
                 let to = literal::read_interval(&y).expect("a literal");
                 for (place, (name, relation, _)) in RELATIONS.iter().enumerate() {
-                    let answer = row.get::<bool>(place + 3).expect("a column");
+                    let result = row.get::<bool>(place + 3).expect("a column");
                     let expected = allen::holds(*relation, from, to).to_bool();
-                    assert_eq!(answer, expected, "{name} {x} {y}");
+                    assert_eq!(result, expected, "{name} {x} {y}");
                 }
                 pairs += 1;
             }
@@ -347,10 +347,10 @@ pub(crate) mod tests {
         assert_eq!(may, Ok(Some(2)));
     }
 
-    /// A relation with an interval that is null answers null.
+    /// A relation with an interval that is null returns null.
     #[pg_test]
-    fn a_null_interval_gives_a_null_answer() {
-        let answer = Spi::get_one::<bool>("SELECT allen_before(NULL, '[1, 2]')");
-        assert_eq!(answer, Ok(Kleene3::Unknown.to_bool()));
+    fn a_null_interval_gives_a_null_result() {
+        let result = Spi::get_one::<bool>("SELECT allen_before(NULL, '[1, 2]')");
+        assert_eq!(result, Ok(Kleene3::Unknown.to_bool()));
     }
 }

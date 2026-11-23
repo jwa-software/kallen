@@ -1,14 +1,14 @@
 // SPDX-FileCopyrightText: Junzhe Wang <research@junzhewang.de>
 // SPDX-License-Identifier: MIT
 
-//! The crate answers the questions of the oracle's fixtures as the oracle
-//! does.
+//! The crate returns for the queries of the oracle's fixtures what the
+//! oracle returns.
 //!
-//! `oracle/fixtures/input.txt` holds one question a line and
-//! `oracle/fixtures/expected.txt` the answer to each; the oracle, the program
+//! `oracle/fixtures/input.txt` holds one query a line and
+//! `oracle/fixtures/expected.txt` the result of each; the oracle, the program
 //! extracted from the proofs, is tested on the same two files. Here
-//! [`protocol::answer_line`] answers the questions with this crate instead.
-//! The expected answers were worked out apart from the oracle, so this test
+//! [`protocol::result_line`] evaluates the queries with this crate instead.
+//! The expected results were worked out apart from the oracle, so this test
 //! needs no built oracle.
 
 mod protocol;
@@ -25,15 +25,15 @@ const EXPECTED: &str = include_str!(concat!(
     "/../../oracle/fixtures/expected.txt"
 ));
 
-/// Every question of the fixtures gets the expected answer.
+/// Every query of the fixtures gets the expected result.
 #[test]
-fn the_crate_answers_as_the_oracle() {
-    let questions: Vec<&str> = INPUT.lines().collect();
+fn the_crate_returns_the_results_of_the_oracle() {
+    let queries: Vec<&str> = INPUT.lines().collect();
     let expected: Vec<&str> = EXPECTED.lines().collect();
-    assert_eq!(questions.len(), expected.len());
+    assert_eq!(queries.len(), expected.len());
 
-    for (question, expected) in questions.iter().zip(expected) {
-        assert_eq!(protocol::answer_line(question), expected, "{question}");
+    for (query, expected) in queries.iter().zip(expected) {
+        assert_eq!(protocol::result_line(query), expected, "{query}");
     }
 }
 

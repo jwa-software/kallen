@@ -3,8 +3,8 @@
 
 """Write the fixtures of the oracle's test.
 
-fixtures/input.txt holds one question a line and fixtures/expected.txt the
-answer to each. The answers are worked out here and not by the oracle, with
+fixtures/input.txt holds one query a line and fixtures/expected.txt the
+result of each. The results are worked out here and not by the oracle, with
 models that share no code with it:
 
 - exact intervals, from the wording of Allen and of the CQL specification;
@@ -16,7 +16,7 @@ models that share no code with it:
 
 The build does not run this script: the two files it writes are in the
 repository, and the test only compares the oracle with them. Run it by hand
-to see where an answer comes from, or to add questions:
+to see where a result comes from, or to add queries:
 
     python3 oracle/generate_fixtures.py
 
@@ -122,7 +122,7 @@ def classification(a, b, c, d):
 
 # ---------------------------------------------------------------------------
 # Uncertain ends: an instant is (earliest, latest), an interval is
-# (lower end, upper end), and a comparison answers in three values.
+# (lower end, upper end), and a comparison returns one of three values.
 # ---------------------------------------------------------------------------
 
 
@@ -181,11 +181,11 @@ def union(k1, k2):
     )
 
 
-def is_consistent(mode, relation, key, query):
+def is_consistent(mode, relation, key, searched):
     hull, kernel = key
-    may_match = ALLEN[relation](hull, query) != FALSE
+    may_match = ALLEN[relation](hull, searched) != FALSE
     if mode == "must_match":
-        return may_match and ALLEN[relation](kernel, query) == TRUE
+        return may_match and ALLEN[relation](kernel, searched) == TRUE
     return may_match
 
 
@@ -313,7 +313,7 @@ CQL_COMPARISONS = {
 
 
 # ---------------------------------------------------------------------------
-# The questions, in the notation of the oracle.
+# The queries, in the notation of the oracle.
 # ---------------------------------------------------------------------------
 
 
@@ -333,13 +333,13 @@ def bool_text(value):
     return "true" if value else "false"
 
 
-def questions_and_answers():
-    questions = []
-    answers = []
+def queries_and_results():
+    queries = []
+    results = []
 
-    def ask(question, answer):
-        questions.append(question)
-        answers.append(answer)
+    def ask(query, result):
+        queries.append(query)
+        results.append(result)
 
     names = list(ALLEN)
 
@@ -434,11 +434,11 @@ def questions_and_answers():
         ("before", ((5, 6), (9, 9))),
     ]
     for mode in ("must_match", "may_match"):
-        for relation, query in searches:
+        for relation, searched in searches:
             ask(
                 f"consistent {mode} {relation} {key_text(three_rows)}"
-                f" {interval_text(query)}",
-                bool_text(is_consistent(mode, relation, three_rows, query)),
+                f" {interval_text(searched)}",
+                bool_text(is_consistent(mode, relation, three_rows, searched)),
             )
 
     # Written ends, open and closed.
@@ -534,7 +534,7 @@ def questions_and_answers():
             ask_instant(precision, (2026, 11, 22, *clock, 330))
 
     # Date-times drawn at random, each read to a precision drawn at random.
-    # The seed is fixed, so the same questions are written every time.
+    # The seed is fixed, so the same queries are written every time.
     draw = random.Random(2026)
     precisions = (
         "year",
@@ -585,11 +585,11 @@ def questions_and_answers():
         """first and second are a precision and the eight numbers."""
         outcome = cql_compare(written_fields(*first), written_fields(*second))
         if outcome is None:
-            answer = UNKNOWN
+            result = UNKNOWN
         else:
-            answer = TRUE if CQL_COMPARISONS[name](outcome) else FALSE
+            result = TRUE if CQL_COMPARISONS[name](outcome) else FALSE
         words = [name, *map(str, first), *map(str, second)]
-        ask("compare " + " ".join(words), KLEENE_TEXT[answer])
+        ask("compare " + " ".join(words), KLEENE_TEXT[result])
 
     # Two date-times by precision, each pair under the three comparisons:
     # a tie at the month, though the days that are not read differ; the
@@ -687,7 +687,7 @@ def questions_and_answers():
     ask("compare equal day 2026 2 30 0 0 0 0 0 day 2026 5 20 0 0 0 0 0", "none")
     ask("compare less day 2026 5 20 0 0 0 0 0 hour 2026 5 20 24 0 0 0 0", "none")
 
-    # Questions that the oracle refuses.
+    # Queries that the oracle refuses.
     ask(
         "compare same day 2026 5 3 0 0 0 0 0 day 2026 5 20 0 0 0 0 0",
         "error: not a comparison: same",
@@ -702,10 +702,10 @@ def questions_and_answers():
         f"holds before 1 1 2 2 4 4 5 {MAX + 1}",
         f"error: not a chronon: {MAX + 1}",
     )
-    ask("classification 1 2 3", "error: not a question")
+    ask("classification 1 2 3", "error: not a query")
     ask("classification 1 2 3 x", "error: not a number: x")
 
-    return questions, answers
+    return queries, results
 
 
 def main():
@@ -713,10 +713,10 @@ def main():
         directory = pathlib.Path(sys.argv[1])
     else:
         directory = pathlib.Path(__file__).resolve().parent / "fixtures"
-    questions, answers = questions_and_answers()
-    (directory / "input.txt").write_text("\n".join(questions) + "\n")
-    (directory / "expected.txt").write_text("\n".join(answers) + "\n")
-    print(f"{len(questions)} questions written to {directory}")
+    queries, results = queries_and_results()
+    (directory / "input.txt").write_text("\n".join(queries) + "\n")
+    (directory / "expected.txt").write_text("\n".join(results) + "\n")
+    print(f"{len(queries)} queries written to {directory}")
 
 
 if __name__ == "__main__":

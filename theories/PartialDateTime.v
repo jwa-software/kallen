@@ -98,7 +98,7 @@ Definition last_microsecond := fun (p : Precision) (u : Time.Microseconds) .
       (Bin0.saturating_sub Time.microseconds_in_second 1)).
 
 (* The clock with every field finer than the precision at its least. The
- * fields stay in range, so [Time.make] answers [Some]; [time.first.construction]
+ * fields stay in range, so [Time.make] returns [Some]; [time.first.construction]
  * proves it, and the time [t] given to [Option.unwrap_or] is never used.
  *)
 (* [Precision -> Time -> Time] *)
@@ -702,8 +702,8 @@ Module time. (* time *)
 
 Module first. (* time.first *)
 
-(* Every chosen field is below its bound, so [Time.make] answers [Some], and
- * what it answers is [first_time].
+(* Every chosen field is below its bound, so [Time.make] returns [Some], and
+ * what it returns is [first_time].
  *)
 (* time.first.construction *)
 Theorem construction
@@ -985,8 +985,8 @@ End time. (* time *)
 Module first. (* first *)
 
 (* The chosen date is in the year of the civil time and the offset is its
- * own, so the three are valid, [CivilTime.make] answers [Some], and what it
- * answers is [first].
+ * own, so the three are valid, [CivilTime.make] returns [Some], and what it
+ * returns is [first].
  *)
 (* first.construction *)
 Theorem construction

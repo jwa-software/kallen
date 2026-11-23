@@ -1,17 +1,17 @@
 // SPDX-FileCopyrightText: Junzhe Wang <research@junzhewang.de>
 // SPDX-License-Identifier: MIT
 
-//! The questions of the oracle, answered with this crate.
+//! The queries of the oracle, evaluated with this crate.
 //!
-//! The oracle, the program extracted from the proofs, reads one question a
-//! line and writes one answer a line. [`answer_line`] writes the line that
-//! this crate gives to a question, so that a test can compare the two. The
+//! The oracle, the program extracted from the proofs, reads one query a
+//! line and writes one result a line. [`result_line`] writes the line that
+//! this crate gives to a query, so that a test can compare the two. The
 //! notation is that of `oracle/oracle.ml`: a chronon is an integer, an
 //! instant its earliest and its latest chronon, an interval its lower and
 //! its upper end, a key its hull and its kernel.
 //!
 //! The four tables of names are public because a test that writes
-//! questions takes the names from them.
+//! queries takes the names from them.
 
 use kallen_core::{Bound, Chronon, Instant, Interval, Key, Kleene3, Mode, Relation};
 use kallen_core::{CivilTime, Date, Month, PartialDateTime, Precision, Time};
@@ -79,12 +79,12 @@ pub const COMPARISONS: [(&str, Comparison); 3] = [
     ("less_or_equal", cql::less_or_equal),
 ];
 
-/// Why a question cannot be answered; the oracle writes it after "error: ".
+/// Why a query has no result; the oracle writes it after "error: ".
 type Refusal = String;
 
 /// Reads an integer.
 ///
-/// * `word` -- one word of a question.
+/// * `word` -- one word of a query.
 ///
 /// * Returns the refusal "not a number" for anything else.
 fn number(word: &str) -> Result<i64, Refusal> {
@@ -93,7 +93,7 @@ fn number(word: &str) -> Result<i64, Refusal> {
 
 /// Reads a chronon.
 ///
-/// * `word` -- one word of a question.
+/// * `word` -- one word of a query.
 ///
 /// * Returns the refusal "not a chronon" for a number that is not valid.
 fn chronon(word: &str) -> Result<Chronon, Refusal> {
@@ -229,7 +229,7 @@ fn relation_text(r: Relation) -> String {
 
 /// Writes a truth value.
 ///
-/// * `v` -- the answer of a relation or of an operator.
+/// * `v` -- the result of a relation or of an operator.
 ///
 /// * Returns "true", "unknown" or "false".
 fn kleene_text(v: Kleene3) -> String {
@@ -272,7 +272,7 @@ fn key_text(k: Key) -> String {
     format!("{} {}", interval_text(k.hull), interval_text(k.kernel))
 }
 
-/// Builds a partial date-time from the numbers of a question.
+/// Builds a partial date-time from the numbers of a query.
 ///
 /// * `p` -- the precision to read to.
 /// * `fields` -- the year, the month, the day, the hour, the minute, the
@@ -298,13 +298,13 @@ fn partial_date_time(p: Precision, fields: [i64; 8]) -> Option<PartialDateTime> 
     })
 }
 
-/// Answers one question with this crate.
+/// Evaluates one query with this crate.
 ///
-/// * `words` -- the question, split at spaces.
+/// * `words` -- the query, split at spaces.
 ///
-/// * Returns the answer as the oracle writes it, or the refusal for a
-///   question that has no answer.
-fn answer(words: &[&str]) -> Result<String, Refusal> {
+/// * Returns the result as the oracle writes it, or the refusal for a
+///   query that has no result.
+fn evaluate(words: &[&str]) -> Result<String, Refusal> {
     let text = match words {
         ["holds", r, rest @ ..] if rest.len() == 8 => {
             let r = relation(r)?;
@@ -369,20 +369,20 @@ fn answer(words: &[&str]) -> Result<String, Refusal> {
                 _ => "none".to_string(),
             }
         },
-        _ => return Err("not a question".to_string()),
+        _ => return Err("not a query".to_string()),
     };
     Ok(text)
 }
 
-/// Writes the line that this crate gives to a question.
+/// Writes the line that this crate gives to a query.
 ///
-/// * `question` -- one line, its words apart by spaces.
+/// * `query` -- one line, its words apart by spaces.
 ///
-/// * Returns the answer, or "error: " and the refusal for a question that
-///   has no answer, which is what the oracle writes in either case.
-pub fn answer_line(question: &str) -> String {
-    let words: Vec<&str> = question.split_whitespace().collect();
-    match answer(&words) {
+/// * Returns the result, or "error: " and the refusal for a query that
+///   has no result, which is what the oracle writes in either case.
+pub fn result_line(query: &str) -> String {
+    let words: Vec<&str> = query.split_whitespace().collect();
+    match evaluate(&words) {
         Ok(text) => text,
         Err(refusal) => format!("error: {refusal}"),
     }

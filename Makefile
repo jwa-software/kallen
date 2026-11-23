@@ -13,6 +13,11 @@
 #   make clean      remove the build directories
 #   make opam       regenerate opam/kallen.opam from dune-project
 #   make deps       install the dependencies into the current opam switch
+#   make data       generate the synthetic patients that the benchmarks read
+#   make install    install the extension, built for release, into the
+#                   PostgreSQL 18 of cargo-pgrx
+#   make load       load the synthetic patients into a database of that
+#                   PostgreSQL
 #
 # The Rocq and OCaml commands run under `opam exec`, so that the dune, the
 # Rocq and the ocamlformat of the active switch are used whether or not the
@@ -21,7 +26,21 @@
 OPAM_EXEC := opam exec --
 CARGO := cargo
 
-.PHONY: build test lint fmt fmt-check doc clean opam deps
+# Synthea, the generator of the synthetic patients, at one release, and the
+# checksum of the jar of that release. A jar with another checksum is not
+# run.
+SYNTHEA_VERSION := 4.0.0
+SYNTHEA_SHA256 := ed43c20ad40ba5c3bc724503a5af032715fe3c491620b766148e7c2361e6ecc1
+
+# How many living patients to generate, and the seed of the generator. With
+# the same two values `make data` writes the same files, byte for byte.
+POPULATION ?= 1000
+SEED ?= 1983
+
+# The database that `make load` fills.
+DATABASE ?= kallen_benchmark
+
+.PHONY: build test lint fmt fmt-check doc clean opam deps data install load
 
 build:
 	$(OPAM_EXEC) dune build
@@ -61,3 +80,66 @@ opam:
 # names the first time cargo runs.
 deps:
 	opam install --deps-only --with-dev-setup --yes ./opam/kallen.opam
+
+# The jar is fetched once. It is written under another name and renamed only
+# when its checksum is the expected one, so that a download that broke off
+# or a file that was changed never stands under the name that `data` runs.
+benchmarks/tools/synthea-$(SYNTHEA_VERSION).jar:
+	mkdir -p benchmarks/tools
+	curl --fail --location --output $@.part \
+		https://github.com/synthetichealth/synthea/releases/download/v$(SYNTHEA_VERSION)/synthea-with-dependencies.jar
+	echo "$(SYNTHEA_SHA256)  $@.part" | sha256sum --check --quiet
+	mv $@.part $@
+
+# Synthea needs a JDK, 17 or newer. It writes benchmarks/data/csv/, clearing
+# the files of an earlier run, and nothing in this repository is changed.
+#
+# Every setting that the output depends on is fixed: the two seeds; the date
+# that counts as today and the date at which the simulation ends; one
+# thread, because with more the same rows come out in another order. The
+# whole history of a patient is kept, where Synthea keeps the last ten years
+# by default. Of the files that Synthea can write, the five that are read
+# are written: the patients, and the four kinds of record that have a start
+# and a stop.
+data: benchmarks/tools/synthea-$(SYNTHEA_VERSION).jar
+	java -jar $< \
+		-s $(SEED) -cs $(SEED) -r 20260101 -e 20260101 -p $(POPULATION) \
+		--generate.thread_pool_size=1 \
+		--exporter.baseDirectory=benchmarks/data/ \
+		--exporter.years_of_history=0 \
+		--exporter.csv.export=true \
+		--exporter.csv.included_files=patients.csv,encounters.csv,conditions.csv,medications.csv,procedures.csv \
+		--exporter.fhir.export=false \
+		--exporter.hospital.fhir.export=false \
+		--exporter.practitioner.fhir.export=false \
+		--exporter.metadata.export=false
+
+# The PostgreSQL is the one that `cargo pgrx init` set up for version 18,
+# the same that the tests of the extension run in; `cargo pgrx info` gives
+# the place of its pg_config. A build for release, because the benchmarks
+# measure it.
+#
+# The tests of the extension install a build of their own into the same
+# PostgreSQL, one for debugging with the tests in it. So this target is run
+# again after `make test`, before anything is measured.
+install:
+	$(CARGO) pgrx install --release --package pg-kallen \
+		--pg-config "$$($(CARGO) pgrx info pg-config pg18)"
+
+# Starts that PostgreSQL, which cargo-pgrx runs on port 28818 for version
+# 18, makes the database when there is none of its name, and runs
+# benchmarks/load.sql in it, in one transaction: a load that fails leaves
+# the database as it was. The psql and the createdb are those beside the
+# pg_config, so that the client is of the version of the server.
+#
+# It needs `make data` and `make install` to have run. The server is left
+# running; `cargo pgrx stop pg18` stops it.
+load:
+	$(CARGO) pgrx start pg18 --package pg-kallen
+	bin="$$(dirname "$$($(CARGO) pgrx info pg-config pg18)")" && \
+	{ "$$bin/psql" --host localhost --port 28818 --list --quiet --tuples-only --no-align \
+		| cut --delimiter='|' --fields=1 \
+		| grep --quiet --line-regexp --fixed-strings -- "$(DATABASE)" \
+		|| "$$bin/createdb" --host localhost --port 28818 -- "$(DATABASE)"; } && \
+	"$$bin/psql" --host localhost --port 28818 --dbname "$(DATABASE)" \
+		--set ON_ERROR_STOP=1 --single-transaction --file benchmarks/load.sql

@@ -25,6 +25,10 @@ The Rocq and OCaml commands run under `opam exec --`, so the tools of the active
 
 To try the type, `cargo pgrx run --package pg-kallen pg18` installs the extension into the PostgreSQL that `cargo pgrx init` built and opens `psql`; then `CREATE EXTENSION pg_kallen;` and `SELECT '[1..3, 5..7]'::kallen_interval;`, or with dates, `SELECT '[@2026-05, @2026-06-03T10:00+02:00]'::kallen_interval;`.
 
+`make data` generates the synthetic patients that the benchmarks read, with [Synthea](https://github.com/synthetichealth/synthea) 4.0.0. It needs a JDK, 17 or newer. The jar of that release, 200 MB, is downloaded once into `benchmarks/tools/` and checked against its SHA-256, and five CSV files are written into `benchmarks/data/csv/`; neither directory is tracked. The seed, the dates and the number of threads are fixed, so the same command writes the same files byte for byte. `make data POPULATION=200` sets the number of living patients, which is 1000 by default.
+
+`make install` builds the extension for release and installs it into the PostgreSQL 18 that `cargo pgrx init` set up, and `make load` starts that server and loads the patients into the database `kallen_benchmark`: the four kinds of record that have a start and a stop become one table, `event`, with a `kallen_interval` in each row. A record that Synthea wrote with a stop before its start is left out and counted. `make test` installs a build of its own into that PostgreSQL, so run `make install` again after it.
+
 ## Layout
 
 - `theories/` -- the definitions and their proofs: the chronon and the instant, the reading of a partial date-time, the interval, the 13 relations of Allen, the interval operators of CQL and its comparison of two date-times by precision, and the key of a search tree over intervals.

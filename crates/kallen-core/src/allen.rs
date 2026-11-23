@@ -28,7 +28,8 @@ use crate::kleene3::Kleene3;
 /// * `x` -- the earlier interval, `[a, b]`.
 /// * `y` -- the later interval, `[c, d]`.
 ///
-/// * Returns `True` when a chronon certainly lies between the two.
+/// * Returns `True` when a chronon lies between the two, whatever chronons
+///   their ends are.
 pub fn before(x: Interval, y: Interval) -> Kleene3 {
     x.upper_end.saturating_successor().lt(y.lower_end)
 }
@@ -41,7 +42,8 @@ pub fn before(x: Interval, y: Interval) -> Kleene3 {
 /// * `x` -- the earlier interval, `[a, b]`.
 /// * `y` -- the later interval, `[c, d]`.
 ///
-/// * Returns `True` when `y` certainly starts at the chronon after `b`.
+/// * Returns `True` when `y` starts at the chronon after `b`, whatever
+///   chronons their ends are.
 pub fn meets(x: Interval, y: Interval) -> Kleene3 {
     x.upper_end
         .lt(y.lower_end)
@@ -53,7 +55,7 @@ pub fn meets(x: Interval, y: Interval) -> Kleene3 {
 /// * `x` -- the interval that starts first, `[a, b]`.
 /// * `y` -- the interval that ends last, `[c, d]`.
 ///
-/// * Returns `True` when the three comparisons are certain.
+/// * Returns `True` when the three comparisons are `True`.
 pub fn overlaps(x: Interval, y: Interval) -> Kleene3 {
     x.lower_end
         .lt(y.lower_end)
@@ -66,7 +68,7 @@ pub fn overlaps(x: Interval, y: Interval) -> Kleene3 {
 /// * `x` -- the shorter interval, `[a, b]`.
 /// * `y` -- the longer interval, `[c, d]`.
 ///
-/// * Returns `True` when both comparisons are certain.
+/// * Returns `True` when both comparisons are `True`.
 pub fn starts(x: Interval, y: Interval) -> Kleene3 {
     x.lower_end.eq(y.lower_end).and(x.upper_end.lt(y.upper_end))
 }
@@ -76,7 +78,7 @@ pub fn starts(x: Interval, y: Interval) -> Kleene3 {
 /// * `x` -- the inner interval, `[a, b]`.
 /// * `y` -- the outer interval, `[c, d]`.
 ///
-/// * Returns `True` when both comparisons are certain.
+/// * Returns `True` when both comparisons are `True`.
 pub fn during(x: Interval, y: Interval) -> Kleene3 {
     y.lower_end.lt(x.lower_end).and(x.upper_end.lt(y.upper_end))
 }
@@ -86,7 +88,7 @@ pub fn during(x: Interval, y: Interval) -> Kleene3 {
 /// * `x` -- the shorter interval, `[a, b]`.
 /// * `y` -- the longer interval, `[c, d]`.
 ///
-/// * Returns `True` when both comparisons are certain.
+/// * Returns `True` when both comparisons are `True`.
 pub fn finishes(x: Interval, y: Interval) -> Kleene3 {
     y.lower_end.lt(x.lower_end).and(x.upper_end.eq(y.upper_end))
 }
@@ -98,7 +100,7 @@ pub fn finishes(x: Interval, y: Interval) -> Kleene3 {
 ///   matter.
 ///
 /// * Returns `True` only when all four ends are known exactly, since two
-///   uncertain ends are never certainly the same chronon.
+///   uncertain ends are never known to be the same chronon.
 pub fn equals(x: Interval, y: Interval) -> Kleene3 {
     x.lower_end.eq(y.lower_end).and(x.upper_end.eq(y.upper_end))
 }

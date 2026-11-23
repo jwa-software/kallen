@@ -127,7 +127,7 @@ impl Generator {
     /// * `high` -- the greatest; not below `low`, and less than 2^63 above
     ///   it.
     ///
-    /// * Returns `low` to `high`, both possible.
+    /// * Returns `low` to `high`, both included.
     fn draw_between(&mut self, low: i64, high: i64) -> i64 {
         low + self.draw_below((high - low) as u64 + 1) as i64
     }

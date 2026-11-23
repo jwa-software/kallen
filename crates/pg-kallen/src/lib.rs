@@ -15,14 +15,16 @@
 //! which may be null: [`boolean`] maps `Unknown` to null. The logic of SQL
 //! over `AND`, `OR` and `NOT` is the strong logic of Kleene, so a condition
 //! built from these functions is evaluated by PostgreSQL as the core would
-//! evaluate it. `WHERE f(x, y)` keeps the rows where the relation certainly
-//! holds, and `WHERE f(x, y) IS NOT FALSE` those where it may hold.
+//! evaluate it. `WHERE f(x, y)` keeps the rows where the relation is `True`,
+//! the mode `MustMatch`, and `WHERE f(x, y) IS NOT FALSE` those where it is
+//! not `False`, the mode `MayMatch`.
 //!
 //! The same two questions have an operator each, for an index to use. A
 //! relation with the interval on its right is a value of the second type,
 //! `kallen_query`, which the function of a relation builds when it gets
-//! one argument: `allen_before(y)`. `x @@ allen_before(y)` is whether `x`
-//! is certainly before `y`, and `x @~ allen_before(y)` whether it may be.
+//! one argument: `allen_before(y)`. `x @@ allen_before(y)` is `MustMatch`,
+//! whether `allen_before(x, y)` is `True`, and `x @~ allen_before(y)` is
+//! `MayMatch`, whether it is not `False`.
 //! Both answer `true` or `false` and never null. Two operators serve every
 //! relation, where an operator for each relation in each mode would be 26
 //! names made of signs.
@@ -324,9 +326,9 @@ fn report_read_error(type_name: &str, text: &str, error: ReadError) -> ! {
                 ERROR,
                 PgSqlErrorCode::ERRCODE_DATA_EXCEPTION,
                 format!("{type_name} is not valid: \"{text}\""),
-                "The earliest chronon of an end must not be after its latest, the lower end \
-                 must not be certainly after the upper end, and an open end needs a chronon to \
-                 step to."
+                "The earliest chronon of an end must not be after its latest, the earliest \
+                 chronon of the lower end must not be after the latest of the upper end, and \
+                 an open end needs a chronon to step to."
             );
         },
     }
@@ -932,9 +934,9 @@ allen_query_function!(
 ///
 /// * `fcinfo` -- the call: two arguments, a `kallen_interval` and a
 ///   `kallen_query`.
-/// * `m` -- `MustMatch` asks whether the relation of the query certainly
-///   holds from the interval to the interval of the query, `MayMatch`
-///   whether it may hold.
+/// * `m` -- `MustMatch` asks whether the relation of the query is `True`
+///   from the interval to the interval of the query, `MayMatch` whether it
+///   is not `False`.
 ///
 /// * Returns [`index::is_match`] as a `boolean` of SQL. It is never null:
 ///   either mode is a question with two answers.
@@ -956,8 +958,8 @@ unsafe fn match_datum(fcinfo: pg_sys::FunctionCallInfo, m: Mode) -> pg_sys::Datu
 
 function_info!(pg_finfo_kallen_must_match);
 
-/// The function of the operator `@@`: whether the relation of a query
-/// certainly holds.
+/// The function of the operator `@@`, the mode `MustMatch`: whether the
+/// relation of a query is `True`.
 ///
 /// * `fcinfo` -- two arguments, a `kallen_interval` and a `kallen_query`.
 ///
@@ -986,8 +988,8 @@ pub unsafe extern "C-unwind" fn kallen_must_match(
 
 function_info!(pg_finfo_kallen_may_match);
 
-/// The function of the operator `@~`: whether the relation of a query may
-/// hold.
+/// The function of the operator `@~`, the mode `MayMatch`: whether the
+/// relation of a query is not `False`.
 ///
 /// * `fcinfo` -- two arguments, a `kallen_interval` and a `kallen_query`.
 ///
@@ -1441,23 +1443,23 @@ mod tests {
         assert_eq!(pairs, count * count);
     }
 
-    /// `@@` keeps the rows where the relation certainly holds, and `@~`
-    /// also those where it may hold.
+    /// `@@` keeps the rows where the relation is `True`, and `@~` also those
+    /// where it is `Unknown`.
     #[pg_test]
     fn the_two_operators_read_the_two_modes() {
-        // Before [10, 20]: the first row certainly, the second perhaps,
-        // since its upper end may be 5 or 15, the third certainly not.
+        // Before [10, 20]: `True` for the first row, `Unknown` for the second,
+        // since its upper end may be 5 or 15, `False` for the third.
         Spi::run(
             "CREATE TABLE visit (x kallen_interval);
              INSERT INTO visit VALUES ('[1, 5]'), ('[1, 5..15]'), ('[30, 40]')",
         )
         .expect("a table of three rows");
-        let certain =
+        let must =
             Spi::get_one::<i64>("SELECT count(*) FROM visit WHERE x @@ allen_before('[10, 20]')");
-        assert_eq!(certain, Ok(Some(1)));
-        let possible =
+        assert_eq!(must, Ok(Some(1)));
+        let may =
             Spi::get_one::<i64>("SELECT count(*) FROM visit WHERE x @~ allen_before('[10, 20]')");
-        assert_eq!(possible, Ok(Some(2)));
+        assert_eq!(may, Ok(Some(2)));
     }
 
     /// A query is 40 bytes in a row, is built by the function of its
@@ -1482,24 +1484,24 @@ mod tests {
         Spi::run("SELECT 'within [1, 5]'::kallen_query").expect("the statement does not run");
     }
 
-    /// `WHERE f` keeps the rows where the relation certainly holds, and
-    /// `WHERE f IS NOT FALSE` also those where it may hold.
+    /// `WHERE f` keeps the rows where the relation is `True`, and
+    /// `WHERE f IS NOT FALSE` also those where it is `Unknown`.
     #[pg_test]
     fn a_condition_reads_both_modes() {
-        // Before [10, 20]: the first row certainly, the second perhaps,
-        // since its upper end may be 5 or 15, the third certainly not.
+        // Before [10, 20]: `True` for the first row, `Unknown` for the second,
+        // since its upper end may be 5 or 15, `False` for the third.
         Spi::run(
             "CREATE TABLE visit (x kallen_interval);
              INSERT INTO visit VALUES ('[1, 5]'), ('[1, 5..15]'), ('[30, 40]')",
         )
         .expect("a table of three rows");
-        let certain =
+        let must =
             Spi::get_one::<i64>("SELECT count(*) FROM visit WHERE allen_before(x, '[10, 20]')");
-        assert_eq!(certain, Ok(Some(1)));
-        let possible = Spi::get_one::<i64>(
+        assert_eq!(must, Ok(Some(1)));
+        let may = Spi::get_one::<i64>(
             "SELECT count(*) FROM visit WHERE allen_before(x, '[10, 20]') IS NOT FALSE",
         );
-        assert_eq!(possible, Ok(Some(2)));
+        assert_eq!(may, Ok(Some(2)));
     }
 
     /// A relation with an interval that is null answers null.

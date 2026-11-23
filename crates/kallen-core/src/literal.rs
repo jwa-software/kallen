@@ -77,8 +77,9 @@ pub enum ReadError {
     Range,
 
     /// The ends are read, and no valid interval has them: an end with its
-    /// earliest chronon after its latest, a lower end that is certainly
-    /// after the upper end, or an open end with no chronon to step to.
+    /// earliest chronon after its latest, a lower end whose earliest chronon
+    /// is after the latest of the upper end, or an open end with no chronon
+    /// to step to.
     Validity,
 }
 

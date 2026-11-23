@@ -27,7 +27,8 @@ use crate::kleene3::Kleene3;
 /// * `x` -- the earlier interval, `[a, b]`.
 /// * `y` -- the later interval, `[c, d]`.
 ///
-/// * Returns `True` when `x` certainly ends before `y` starts.
+/// * Returns `True` when `x` ends before `y` starts, whatever chronons
+///   their ends are.
 pub fn before(x: Interval, y: Interval) -> Kleene3 {
     x.upper_end.lt(y.lower_end)
 }
@@ -37,7 +38,8 @@ pub fn before(x: Interval, y: Interval) -> Kleene3 {
 /// * `x` -- the earlier interval, `[a, b]`.
 /// * `y` -- the later interval, `[c, d]`.
 ///
-/// * Returns `True` when `x` certainly ends no later than `y` starts.
+/// * Returns `True` when `x` ends no later than `y` starts, whatever
+///   chronons their ends are.
 pub fn same_or_before(x: Interval, y: Interval) -> Kleene3 {
     x.upper_end.le(y.lower_end)
 }
@@ -58,7 +60,8 @@ pub fn meets_before(x: Interval, y: Interval) -> Kleene3 {
 /// * `x` -- the first interval.
 /// * `y` -- the second interval; the order of the two does not matter.
 ///
-/// * Returns `True` when one of the two certainly meets the other.
+/// * Returns `True` when [`meets_before`] is `True` in one of the two
+///   orders.
 pub fn meets(x: Interval, y: Interval) -> Kleene3 {
     meets_before(x, y).or(meets_before(y, x))
 }
@@ -69,7 +72,7 @@ pub fn meets(x: Interval, y: Interval) -> Kleene3 {
 /// * `y` -- the second interval, `[c, d]`; the order of the two does not
 ///   matter.
 ///
-/// * Returns `True` when they certainly share one.
+/// * Returns `True` when they share one, whatever chronons their ends are.
 pub fn overlaps(x: Interval, y: Interval) -> Kleene3 {
     y.lower_end.le(x.upper_end).and(x.lower_end.le(y.upper_end))
 }
@@ -82,7 +85,7 @@ pub fn overlaps(x: Interval, y: Interval) -> Kleene3 {
 /// * `x` -- the interval that starts first, `[a, b]`.
 /// * `y` -- the other interval, `[c, d]`.
 ///
-/// * Returns `True` when the overlap and the comparison are certain.
+/// * Returns `True` when the overlap and the comparison are `True`.
 pub fn overlaps_before(x: Interval, y: Interval) -> Kleene3 {
     overlaps(x, y).and(x.lower_end.lt(y.lower_end))
 }
@@ -94,7 +97,7 @@ pub fn overlaps_before(x: Interval, y: Interval) -> Kleene3 {
 /// * `x` -- the interval that ends last, `[a, b]`.
 /// * `y` -- the other interval, `[c, d]`.
 ///
-/// * Returns `True` when the overlap and the comparison are certain.
+/// * Returns `True` when the overlap and the comparison are `True`.
 pub fn overlaps_after(x: Interval, y: Interval) -> Kleene3 {
     overlaps(x, y).and(y.upper_end.lt(x.upper_end))
 }
@@ -104,7 +107,7 @@ pub fn overlaps_after(x: Interval, y: Interval) -> Kleene3 {
 /// * `x` -- the interval that ends first or with the other, `[a, b]`.
 /// * `y` -- the other interval, `[c, d]`.
 ///
-/// * Returns `True` when both comparisons are certain.
+/// * Returns `True` when both comparisons are `True`.
 pub fn starts(x: Interval, y: Interval) -> Kleene3 {
     x.lower_end.eq(y.lower_end).and(x.upper_end.le(y.upper_end))
 }
@@ -114,7 +117,7 @@ pub fn starts(x: Interval, y: Interval) -> Kleene3 {
 /// * `x` -- the interval that starts last or with the other, `[a, b]`.
 /// * `y` -- the other interval, `[c, d]`.
 ///
-/// * Returns `True` when both comparisons are certain.
+/// * Returns `True` when both comparisons are `True`.
 pub fn ends(x: Interval, y: Interval) -> Kleene3 {
     y.lower_end.le(x.lower_end).and(x.upper_end.eq(y.upper_end))
 }
@@ -124,7 +127,7 @@ pub fn ends(x: Interval, y: Interval) -> Kleene3 {
 /// * `x` -- the outer interval, `[a, b]`.
 /// * `y` -- the inner interval, `[c, d]`.
 ///
-/// * Returns `True` when both comparisons are certain.
+/// * Returns `True` when both comparisons are `True`.
 pub fn includes(x: Interval, y: Interval) -> Kleene3 {
     x.lower_end.le(y.lower_end).and(y.upper_end.le(x.upper_end))
 }
@@ -139,7 +142,7 @@ pub fn includes(x: Interval, y: Interval) -> Kleene3 {
 /// * `x` -- the outer interval, `[a, b]`.
 /// * `y` -- the inner interval, `[c, d]`.
 ///
-/// * Returns `True` when the inclusion is certain and so is one of the two
+/// * Returns `True` when the inclusion is `True` and so is one of the two
 ///   strict comparisons.
 pub fn properly_includes(x: Interval, y: Interval) -> Kleene3 {
     includes(x, y).and(x.lower_end.lt(y.lower_end).or(y.upper_end.lt(x.upper_end)))

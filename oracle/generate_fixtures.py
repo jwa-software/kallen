@@ -181,10 +181,10 @@ def union(k1, k2):
 
 def is_consistent(mode, relation, key, query):
     hull, kernel = key
-    possible = ALLEN[relation](hull, query) != FALSE
+    may_match = ALLEN[relation](hull, query) != FALSE
     if mode == "must_match":
-        return possible and ALLEN[relation](kernel, query) == TRUE
-    return possible
+        return may_match and ALLEN[relation](kernel, query) == TRUE
+    return may_match
 
 
 def make_interval(lower_bound, lower, upper, upper_bound):
@@ -197,8 +197,8 @@ def make_interval(lower_bound, lower, upper, upper_bound):
     if upper_bound == "open":
         upper = (upper[0] - 1, upper[1] - 1)
     ends_are_valid = lower[0] <= lower[1] and upper[0] <= upper[1]
-    certainly_inverted = upper[1] < lower[0]
-    return (lower, upper) if ends_are_valid and not certainly_inverted else None
+    is_inverted = upper[1] < lower[0]
+    return (lower, upper) if ends_are_valid and not is_inverted else None
 
 
 # ---------------------------------------------------------------------------

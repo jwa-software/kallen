@@ -153,11 +153,14 @@ load:
 	"$$bin/psql" --host localhost --port 28818 --dbname "$(DATABASE)" \
 		--set ON_ERROR_STOP=1 --single-transaction --file benchmarks/load.sql
 
-# Runs benchmarks/measure_index.sql in the database that `make load` filled.
-# What it measures is the library that is installed at that moment, so
-# `make install` has to be the last thing that installed one.
+# Runs benchmarks/measure_index.sql and then
+# benchmarks/measure_tstzrange.sql in the database that `make load` filled;
+# the second reads what the first measured. What they measure is the
+# library that is installed at that moment, so `make install` has to be the
+# last thing that installed one.
 measure:
 	$(CARGO) pgrx start pg18 --package pg-kallen
 	"$$(dirname "$$($(CARGO) pgrx info pg-config pg18)")/psql" \
 		--host localhost --port 28818 --dbname "$(DATABASE)" \
-		--set ON_ERROR_STOP=1 --file benchmarks/measure_index.sql
+		--set ON_ERROR_STOP=1 --file benchmarks/measure_index.sql \
+		--file benchmarks/measure_tstzrange.sql

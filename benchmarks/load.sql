@@ -117,6 +117,12 @@ CREATE TABLE synthea_procedures (
 -- not be known to start together. It is therefore read with a fraction of
 -- six zeros, which names one microsecond. A date has no `Z` and is left as
 -- it is.
+--
+-- `time_range` is the same record as a range of PostgreSQL, from
+-- `start_time` to `stop_time` with both ends in it, and with no upper end
+-- for what has not ended. An end of such a range is one point of time, so a
+-- date is here the first microsecond of its day and no more. It is the
+-- column that benchmarks/measure_tstzrange.sql compares `period` with.
 CREATE TABLE event (
     id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
     patient uuid NOT NULL,
@@ -126,12 +132,15 @@ CREATE TABLE event (
     stop_text text,
     start_time timestamptz NOT NULL,
     stop_time timestamptz,
-    period kallen_interval NOT NULL
+    period kallen_interval NOT NULL,
+    time_range tstzrange NOT NULL
 );
 
 -- The rows are put in in one fixed order, so that a row has the same `id`
 -- in every database that is loaded from the same files.
-INSERT INTO event (patient, kind, code, start_text, stop_text, start_time, stop_time, period)
+INSERT INTO event (
+    patient, kind, code, start_text, stop_text, start_time, stop_time, period, time_range
+)
 SELECT
     line.patient::uuid,
     line.kind,
@@ -146,7 +155,9 @@ SELECT
         || ', '
         || coalesce('@' || replace(line.stop_text, 'Z', '.000000Z'), 'infinity')
         || ']'
-    )::kallen_interval
+    )::kallen_interval,
+    -- A null for the upper end makes a range with no upper end.
+    tstzrange(line.start_text::timestamptz, line.stop_text::timestamptz, '[]')
 FROM (
     SELECT patient, 'encounter' AS kind, code, start AS start_text, nullif(stop, '') AS stop_text
     FROM synthea_encounters

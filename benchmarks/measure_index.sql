@@ -18,6 +18,15 @@ DROP TABLE IF EXISTS measurement;
 DROP TABLE IF EXISTS query;
 DROP INDEX IF EXISTS event_period;
 
+-- A table that was just loaded has no page marked as visible to every
+-- transaction, and a scan that could count from an index alone then looks
+-- up every row in the table. PostgreSQL marks the pages at some later
+-- time by itself, so the same query would take one time right after the
+-- load and another some minutes later. The pages are marked here, before
+-- anything is measured. It cannot be done in benchmarks/load.sql, which
+-- runs in one transaction.
+VACUUM (ANALYZE) event;
+
 -- The time that psql prints after this statement is the time to build the
 -- index.
 \timing on

@@ -617,6 +617,12 @@ AGENTS.local.md
 !.env.example
 !.env.template
 
+# ---> Benchmarks
+# The generator of the synthetic patients, which `make data` downloads, and
+# the patients that it writes. Both are made again from the Makefile.
+/benchmarks/tools/
+/benchmarks/data/
+
 # ---> Deliberately omitted
 # The following appear in the upstream github/gitignore templates but are too
 # broad for a file shared across every language. Add them to an individual

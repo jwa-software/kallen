@@ -13,6 +13,7 @@
 #   make clean      remove the build directories
 #   make opam       regenerate opam/kallen.opam from dune-project
 #   make deps       install the dependencies into the current opam switch
+#   make data       generate the synthetic patients that the benchmarks read
 #
 # The Rocq and OCaml commands run under `opam exec`, so that the dune, the
 # Rocq and the ocamlformat of the active switch are used whether or not the
@@ -21,7 +22,18 @@
 OPAM_EXEC := opam exec --
 CARGO := cargo
 
-.PHONY: build test lint fmt fmt-check doc clean opam deps
+# Synthea, the generator of the synthetic patients, at one release, and the
+# checksum of the jar of that release. A jar with another checksum is not
+# run.
+SYNTHEA_VERSION := 4.0.0
+SYNTHEA_SHA256 := ed43c20ad40ba5c3bc724503a5af032715fe3c491620b766148e7c2361e6ecc1
+
+# How many living patients to generate, and the seed of the generator. With
+# the same two values `make data` writes the same files, byte for byte.
+POPULATION ?= 1000
+SEED ?= 1983
+
+.PHONY: build test lint fmt fmt-check doc clean opam deps data
 
 build:
 	$(OPAM_EXEC) dune build
@@ -61,3 +73,36 @@ opam:
 # names the first time cargo runs.
 deps:
 	opam install --deps-only --with-dev-setup --yes ./opam/kallen.opam
+
+# The jar is fetched once. It is written under another name and renamed only
+# when its checksum is the expected one, so that a download that broke off
+# or a file that was changed never stands under the name that `data` runs.
+benchmarks/tools/synthea-$(SYNTHEA_VERSION).jar:
+	mkdir -p benchmarks/tools
+	curl --fail --location --output $@.part \
+		https://github.com/synthetichealth/synthea/releases/download/v$(SYNTHEA_VERSION)/synthea-with-dependencies.jar
+	echo "$(SYNTHEA_SHA256)  $@.part" | sha256sum --check --quiet
+	mv $@.part $@
+
+# Synthea needs a JDK, 17 or newer. It writes benchmarks/data/csv/, clearing
+# the files of an earlier run, and nothing in this repository is changed.
+#
+# Every setting that the output depends on is fixed: the two seeds; the date
+# that counts as today and the date at which the simulation ends; one
+# thread, because with more the same rows come out in another order. The
+# whole history of a patient is kept, where Synthea keeps the last ten years
+# by default. Of the files that Synthea can write, the five that are read
+# are written: the patients, and the four kinds of record that have a start
+# and a stop.
+data: benchmarks/tools/synthea-$(SYNTHEA_VERSION).jar
+	java -jar $< \
+		-s $(SEED) -cs $(SEED) -r 20260101 -e 20260101 -p $(POPULATION) \
+		--generate.thread_pool_size=1 \
+		--exporter.baseDirectory=benchmarks/data/ \
+		--exporter.years_of_history=0 \
+		--exporter.csv.export=true \
+		--exporter.csv.included_files=patients.csv,encounters.csv,conditions.csv,medications.csv,procedures.csv \
+		--exporter.fhir.export=false \
+		--exporter.hospital.fhir.export=false \
+		--exporter.practitioner.fhir.export=false \
+		--exporter.metadata.export=false

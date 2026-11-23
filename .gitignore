@@ -619,9 +619,12 @@ AGENTS.local.md
 
 # ---> Benchmarks
 # The generator of the synthetic patients, which `make data` downloads, and
-# the patients that it writes. Both are made again from the Makefile.
+# the patients that it writes. Both are made again from the Makefile. So are
+# the results of a measurement, which every run of `make measure` writes
+# anew, with times that no two runs share.
 /benchmarks/tools/
 /benchmarks/data/
+/benchmarks/results/
 
 # ---> Deliberately omitted
 # The following appear in the upstream github/gitignore templates but are too

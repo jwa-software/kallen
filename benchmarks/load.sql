@@ -28,7 +28,7 @@ DROP TABLE IF EXISTS synthea_procedures;
 --
 -- `CASCADE`, because a table that this script did not make can have a
 -- column of one of the types, and the extension is not dropped while such a
--- column is there: the table of queries that benchmarks/measure_index.sql
+-- column is there: the table of queries that benchmarks/measure_pg_kallen.sql
 -- makes has one. Such a table loses that column and stays.
 DROP EXTENSION IF EXISTS pg_kallen CASCADE;
 CREATE EXTENSION pg_kallen;

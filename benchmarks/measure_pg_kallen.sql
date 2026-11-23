@@ -11,14 +11,14 @@
 -- stops when they do not.
 --
 -- What it prints at the end it also writes into
--- benchmarks/results/index.csv; the path is relative to the root of the
+-- benchmarks/results/pg_kallen.csv; the path is relative to the root of the
 -- repository, from where `make measure` runs the script.
 --
 -- The script can be run again: it removes what it made before.
 
 \set ON_ERROR_STOP on
 
-DROP TABLE IF EXISTS measurement;
+DROP TABLE IF EXISTS pg_kallen_measurement;
 DROP TABLE IF EXISTS query;
 DROP TABLE IF EXISTS index_build;
 DROP INDEX IF EXISTS clinical_event_period;
@@ -176,7 +176,7 @@ ORDER BY chosen.place, mode.place;
 
 -- One row for a query and a way of running it: the rows found, and the
 -- time of the middle one of the runs.
-CREATE TABLE measurement (
+CREATE TABLE pg_kallen_measurement (
     query integer NOT NULL REFERENCES query,
     scan text NOT NULL,
     found bigint NOT NULL,
@@ -245,7 +245,7 @@ BEGIN
                     || (extract(epoch FROM clock_timestamp() - began) * 1000)::double precision;
             END LOOP;
 
-            INSERT INTO measurement (query, scan, found, milliseconds)
+            INSERT INTO pg_kallen_measurement (query, scan, found, milliseconds)
             SELECT searched.id, scan, found, sorted.milliseconds
             FROM (
                 SELECT t.milliseconds
@@ -261,9 +261,9 @@ BEGIN
     -- variables of this block.
     IF EXISTS (
         SELECT 1
-        FROM measurement
-        GROUP BY measurement.query
-        HAVING min(measurement.found) <> max(measurement.found)
+        FROM pg_kallen_measurement
+        GROUP BY pg_kallen_measurement.query
+        HAVING min(pg_kallen_measurement.found) <> max(pg_kallen_measurement.found)
     ) THEN
         RAISE EXCEPTION 'the index and the reading of every row found different rows';
     END IF;
@@ -282,12 +282,12 @@ SELECT
     round(by_index.milliseconds::numeric, 3) AS index_ms,
     round((every_row.milliseconds / by_index.milliseconds)::numeric, 1) AS times_faster
 FROM query
-JOIN measurement AS by_index
+JOIN pg_kallen_measurement AS by_index
     ON by_index.query = query.id AND by_index.scan = 'index'
-JOIN measurement AS every_row
+JOIN pg_kallen_measurement AS every_row
     ON every_row.query = query.id AND every_row.scan = 'every row'
 ORDER BY query.id;
 
 -- The statement above once more, since the buffer of psql is empty, with
 -- its result written as CSV into the file and not printed.
-\g (format=csv) benchmarks/results/index.csv
+\g (format=csv) benchmarks/results/pg_kallen.csv

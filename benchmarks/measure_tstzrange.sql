@@ -1,11 +1,12 @@
 -- SPDX-FileCopyrightText: Junzhe Wang <research@junzhewang.de>
 -- SPDX-License-Identifier: MIT
 
--- The queries of benchmarks/measure_index.sql once more, with the range
+-- The queries of benchmarks/measure_pg_kallen.sql once more, with the range
 -- type of PostgreSQL in the place of `kallen_interval`: the column
 -- `clinical_event (time_range)`, a `tstzrange`, under the GiST index that
 -- PostgreSQL has for it. `make measure` runs this script after that one,
--- and it reads the tables `query` and `measurement` that that one made.
+-- and it reads the tables `query` and `pg_kallen_measurement` that that one
+-- made.
 --
 -- An end of a `tstzrange` is one point of time. Where a record is written
 -- to the day, `time_range` has the first microsecond of that day, and a
@@ -22,7 +23,7 @@
 --
 -- What it prints at the end it also writes into
 -- benchmarks/results/tstzrange.csv, and the two indexes into
--- benchmarks/results/indexes.csv; the paths are relative to the root of the
+-- benchmarks/results/index_build.csv; the paths are relative to the root of the
 -- repository, from where `make measure` runs the script.
 --
 -- The script can be run again: it removes what it made before.
@@ -35,7 +36,7 @@ DROP INDEX IF EXISTS clinical_event_time_range;
 DELETE FROM index_build WHERE index_build.name = 'clinical_event_time_range';
 
 -- The time to build the index and its size, taken and stored as
--- benchmarks/measure_index.sql does for its index.
+-- benchmarks/measure_pg_kallen.sql does for its index.
 DO $$
 DECLARE
     began timestamptz;
@@ -59,14 +60,18 @@ SELECT
 FROM index_build
 WHERE index_build.name = 'clinical_event_time_range';
 
--- The queries: the relations and the spans of benchmarks/measure_index.sql,
+-- The queries: the relations and the spans of benchmarks/measure_pg_kallen.sql,
 -- under the same names, by which a query here finds its two queries there.
 -- `value` is the span as a range, from its first microsecond to its last.
+-- `condition` is the relation in the operators of a range, as the text
+-- that follows `WHERE` in a statement; it is set after the rows are in, and
+-- benchmarks/measure_truncation.sql reads it too.
 CREATE TABLE tstzrange_query (
     id integer GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
     relation text NOT NULL,
     span text NOT NULL,
-    value tstzrange NOT NULL
+    value tstzrange NOT NULL,
+    condition text
 );
 
 INSERT INTO tstzrange_query (relation, span, value)
@@ -106,13 +111,51 @@ FROM
 ORDER BY relation.place, span.place;
 
 -- The queries whose interval is the period of an encounter: the range is
--- `time_range` of the row that benchmarks/measure_index.sql chose.
+-- `time_range` of the row that benchmarks/measure_pg_kallen.sql chose.
 INSERT INTO tstzrange_query (relation, span, value)
 SELECT query.relation, query.span, clinical_event.time_range
 FROM query
 JOIN clinical_event ON clinical_event.id = query.encounter
 WHERE query.mode = 'MustMatch'
 ORDER BY query.id;
+
+-- The relation in the operators of a range. In a statement `$1` is the
+-- range of the query and `$2` the step from a point of time to the next
+-- one; neither is part of the text, and the column is `time_range`.
+--
+-- The first operator of each line is one that the index serves. It is
+-- wider than the relation of Allen: `<<` also holds for two intervals that
+-- meet, and `<@`, `&&` and `@>` also hold when an end is shared. The
+-- comparisons of the ends that follow leave the one relation, as
+-- `allen::classification` of the core states it. A range with no upper end
+-- has a null for `upper`, which makes a comparison null and the row not
+-- found; that is right where the upper end has to be the smaller one, and
+-- `contains` asks `upper_inf` for the case where it has to be the greater.
+-- `=` of two ranges is the relation `equals` as it stands.
+--
+-- A relation that has no line here keeps a null, and the statement after
+-- this one then stops the script.
+UPDATE tstzrange_query
+SET condition = CASE tstzrange_query.relation
+    WHEN 'starts' THEN
+        'time_range <@ $1 AND lower(time_range) = lower($1)'
+        || ' AND upper(time_range) < upper($1)'
+    WHEN 'equals' THEN
+        'time_range = $1'
+    WHEN 'before' THEN
+        'time_range << $1 AND upper(time_range) + $2 < lower($1)'
+    WHEN 'during' THEN
+        'time_range <@ $1 AND lower(time_range) > lower($1)'
+        || ' AND upper(time_range) < upper($1)'
+    WHEN 'overlaps' THEN
+        'time_range && $1 AND lower(time_range) < lower($1)'
+        || ' AND upper(time_range) < upper($1)'
+    WHEN 'contains' THEN
+        'time_range @> $1 AND lower(time_range) < lower($1)'
+        || ' AND (upper_inf(time_range) OR upper(time_range) > upper($1))'
+END;
+
+ALTER TABLE tstzrange_query ALTER COLUMN condition SET NOT NULL;
 
 -- One row for a query: the rows found through the index and the time of
 -- the middle one of the runs; the rows found that `MustMatch` does not
@@ -148,7 +191,7 @@ DECLARE
     began timestamptz;
     times double precision[];
 BEGIN
-    -- As in benchmarks/measure_index.sql: one process, and the index and
+    -- As in benchmarks/measure_pg_kallen.sql: one process, and the index and
     -- not a reading of every row.
     PERFORM set_config('max_parallel_workers_per_gather', '0', true);
     PERFORM set_config('enable_seqscan', 'off', true);
@@ -163,45 +206,13 @@ BEGIN
             AND query.span = searched.span
             AND query.mode = 'MustMatch';
 
-        -- The relation in the operators of a range. `$1` is the range of
-        -- the query and `$2` the chronon; neither is part of the text.
-        --
-        -- The first operator of each line is one that the index serves.
-        -- It is wider than the relation of Allen: `<<` also holds for two
-        -- intervals that meet, and `<@`, `&&` and `@>` also hold when an
-        -- end is shared. The comparisons of the ends that follow leave the
-        -- one relation, as `allen::classification` of the core states it.
-        -- A range with no upper end has a null for `upper`, which makes a
-        -- comparison null and the row not found; that is right where the
-        -- upper end has to be the smaller one, and `contains` asks
-        -- `upper_inf` for the case where it has to be the greater. `=` of
-        -- two ranges is the relation `equals` as it stands.
-        condition := CASE searched.relation
-            WHEN 'starts' THEN
-                'time_range <@ $1 AND lower(time_range) = lower($1)'
-                || ' AND upper(time_range) < upper($1)'
-            WHEN 'equals' THEN
-                'time_range = $1'
-            WHEN 'before' THEN
-                'time_range << $1 AND upper(time_range) + $2 < lower($1)'
-            WHEN 'during' THEN
-                'time_range <@ $1 AND lower(time_range) > lower($1)'
-                || ' AND upper(time_range) < upper($1)'
-            WHEN 'overlaps' THEN
-                'time_range && $1 AND lower(time_range) < lower($1)'
-                || ' AND upper(time_range) < upper($1)'
-            WHEN 'contains' THEN
-                'time_range @> $1 AND lower(time_range) < lower($1)'
-                || ' AND (upper_inf(time_range) OR upper(time_range) > upper($1))'
-        END;
-        IF condition IS NULL THEN
-            RAISE EXCEPTION 'query %: no condition is written for the relation "%"',
-                searched.id, searched.relation;
-        END IF;
+        -- The relation in the operators of a range; `$1` is the range of
+        -- the query and `$2` the chronon.
+        condition := searched.condition;
         statement := 'SELECT count(*) FROM clinical_event WHERE ' || condition;
 
         -- The plan is read before the time is taken, as in
-        -- benchmarks/measure_index.sql.
+        -- benchmarks/measure_pg_kallen.sql.
         names_index := false;
         FOR line IN EXECUTE 'EXPLAIN ' || statement USING searched.value, chronon LOOP
             names_index := names_index OR position('clinical_event_time_range' IN line) > 0;
@@ -298,13 +309,13 @@ JOIN query AS must_match_query
     ON must_match_query.relation = tstzrange_query.relation
     AND must_match_query.span = tstzrange_query.span
     AND must_match_query.mode = 'MustMatch'
-JOIN measurement AS must_match
+JOIN pg_kallen_measurement AS must_match
     ON must_match.query = must_match_query.id AND must_match.scan = 'index'
 JOIN query AS may_match_query
     ON may_match_query.relation = tstzrange_query.relation
     AND may_match_query.span = tstzrange_query.span
     AND may_match_query.mode = 'MayMatch'
-JOIN measurement AS may_match
+JOIN pg_kallen_measurement AS may_match
     ON may_match.query = may_match_query.id AND may_match.scan = 'index'
 ORDER BY tstzrange_query.id;
 
@@ -320,4 +331,4 @@ SELECT
 FROM index_build
 ORDER BY index_build.name;
 
-\g (format=csv) benchmarks/results/indexes.csv
+\g (format=csv) benchmarks/results/index_build.csv

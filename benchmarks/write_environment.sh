@@ -64,8 +64,8 @@ write_row population "$POPULATION"
 write_row seed "$SEED"
 # What was measured on: the rows of the table of the records, and its size
 # without its indexes.
-write_row rows "$(ask_server 'SELECT count(*) FROM event')"
-write_row table_bytes "$(ask_server "SELECT pg_relation_size('event')")"
+write_row rows "$(ask_server 'SELECT count(*) FROM clinical_event')"
+write_row table_bytes "$(ask_server "SELECT pg_relation_size('clinical_event')")"
 write_row shared_buffers "$(ask_server 'SHOW shared_buffers')"
 write_row work_mem "$(ask_server 'SHOW work_mem')"
 write_row commands "make data POPULATION=$POPULATION SEED=$SEED && make install && make load && make measure"

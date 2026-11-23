@@ -7,7 +7,7 @@
 --
 -- A file of Synthea goes into a table of its own first, column for column
 -- and every column as text, so that nothing is read into a type before the
--- whole file is in. The four tables are then put into one, `event`, where a
+-- whole file is in. The four tables are then put into one, `clinical_event`, where a
 -- start and a stop become a `kallen_interval`.
 --
 -- The script can be run again: it removes what it made before.
@@ -17,7 +17,7 @@
 -- A date with no offset is read at UTC, as the extension reads one.
 SET TIME ZONE 'UTC';
 
-DROP TABLE IF EXISTS event;
+DROP TABLE IF EXISTS clinical_event;
 DROP TABLE IF EXISTS synthea_encounters;
 DROP TABLE IF EXISTS synthea_conditions;
 DROP TABLE IF EXISTS synthea_medications;
@@ -123,7 +123,7 @@ CREATE TABLE synthea_procedures (
 -- for what has not ended. An end of such a range is one point of time, so a
 -- date is here the first microsecond of its day and no more. It is the
 -- column that benchmarks/measure_tstzrange.sql compares `period` with.
-CREATE TABLE event (
+CREATE TABLE clinical_event (
     id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
     patient uuid NOT NULL,
     kind text NOT NULL,
@@ -138,7 +138,7 @@ CREATE TABLE event (
 
 -- The rows are put in in one fixed order, so that a row has the same `id`
 -- in every database that is loaded from the same files.
-INSERT INTO event (
+INSERT INTO clinical_event (
     patient, kind, code, start_text, stop_text, start_time, stop_time, period, time_range
 )
 SELECT
@@ -177,13 +177,14 @@ FROM (
 WHERE line.stop_text IS NULL OR line.start_text <= line.stop_text
 ORDER BY line.start_text, line.kind, line.patient, line.code, line.stop_text;
 
-ANALYZE event;
+ANALYZE clinical_event;
 
 -- What was read and what was left out, for each kind.
 SELECT
     read.kind,
     read.lines,
-    read.lines - (SELECT count(*) FROM event WHERE event.kind = read.kind) AS left_out
+    read.lines
+        - (SELECT count(*) FROM clinical_event WHERE clinical_event.kind = read.kind) AS left_out
 FROM (
     SELECT 'encounter' AS kind, count(*) AS lines FROM synthea_encounters
     UNION ALL

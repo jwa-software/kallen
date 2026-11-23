@@ -3,7 +3,7 @@
 
 -- The queries of benchmarks/measure_index.sql once more, with the range
 -- type of PostgreSQL in the place of `kallen_interval`: the column
--- `event (time_range)`, a `tstzrange`, under the GiST index that
+-- `clinical_event (time_range)`, a `tstzrange`, under the GiST index that
 -- PostgreSQL has for it. `make measure` runs this script after that one,
 -- and it reads the tables `query` and `measurement` that that one made.
 --
@@ -31,8 +31,8 @@
 
 DROP TABLE IF EXISTS tstzrange_measurement;
 DROP TABLE IF EXISTS tstzrange_query;
-DROP INDEX IF EXISTS event_time_range;
-DELETE FROM index_build WHERE index_build.name = 'event_time_range';
+DROP INDEX IF EXISTS clinical_event_time_range;
+DELETE FROM index_build WHERE index_build.name = 'clinical_event_time_range';
 
 -- The time to build the index and its size, taken and stored as
 -- benchmarks/measure_index.sql does for its index.
@@ -41,23 +41,23 @@ DECLARE
     began timestamptz;
 BEGIN
     began := clock_timestamp();
-    CREATE INDEX event_time_range ON event USING gist (time_range);
+    CREATE INDEX clinical_event_time_range ON clinical_event USING gist (time_range);
     INSERT INTO index_build (name, build_ms, bytes)
     VALUES (
-        'event_time_range',
+        'clinical_event_time_range',
         extract(epoch FROM clock_timestamp() - began) * 1000,
-        pg_relation_size('event_time_range')
+        pg_relation_size('clinical_event_time_range')
     );
 END
 $$;
 
 SELECT
-    (SELECT count(*) FROM event) AS rows,
-    pg_size_pretty(pg_relation_size('event')) AS table_size,
+    (SELECT count(*) FROM clinical_event) AS rows,
+    pg_size_pretty(pg_relation_size('clinical_event')) AS table_size,
     pg_size_pretty(index_build.bytes) AS index_size,
     round(index_build.build_ms::numeric, 3) AS build_ms
 FROM index_build
-WHERE index_build.name = 'event_time_range';
+WHERE index_build.name = 'clinical_event_time_range';
 
 -- The queries: the relations and the spans of benchmarks/measure_index.sql,
 -- under the same names, by which a query here finds its two queries there.
@@ -108,9 +108,9 @@ ORDER BY relation.place, span.place;
 -- The queries whose interval is the period of an encounter: the range is
 -- `time_range` of the row that benchmarks/measure_index.sql chose.
 INSERT INTO tstzrange_query (relation, span, value)
-SELECT query.relation, query.span, event.time_range
+SELECT query.relation, query.span, clinical_event.time_range
 FROM query
-JOIN event ON event.id = query.encounter
+JOIN clinical_event ON clinical_event.id = query.encounter
 WHERE query.mode = 'MustMatch'
 ORDER BY query.id;
 
@@ -198,13 +198,13 @@ BEGIN
             RAISE EXCEPTION 'query %: no condition is written for the relation "%"',
                 searched.id, searched.relation;
         END IF;
-        statement := 'SELECT count(*) FROM event WHERE ' || condition;
+        statement := 'SELECT count(*) FROM clinical_event WHERE ' || condition;
 
         -- The plan is read before the time is taken, as in
         -- benchmarks/measure_index.sql.
         names_index := false;
         FOR line IN EXECUTE 'EXPLAIN ' || statement USING searched.value, chronon LOOP
-            names_index := names_index OR position('event_time_range' IN line) > 0;
+            names_index := names_index OR position('clinical_event_time_range' IN line) > 0;
         END LOOP;
         IF NOT names_index THEN
             RAISE EXCEPTION 'query %: the plan does not read the table through the index',
@@ -223,7 +223,7 @@ BEGIN
         -- two ends that are known to the chronon. On such a row nothing is
         -- left open, so the range and `kallen_interval` must agree; where
         -- they do not, the condition above is not the relation.
-        EXECUTE 'SELECT count(*) FROM event WHERE allen_equals(period, period)'
+        EXECUTE 'SELECT count(*) FROM clinical_event WHERE allen_equals(period, period)'
             || ' AND ((' || condition || ') IS TRUE) <> (period @@ $3)'
             INTO differing USING searched.value, chronon, asked;
         IF differing <> 0 THEN
@@ -236,10 +236,10 @@ BEGIN
         -- what the modes mean. A row found outside `MayMatch`, or a row of
         -- `MustMatch` that is missed, says that a time of `time_range` is
         -- not one that `period` allows, or that an operator is wrong.
-        EXECUTE 'SELECT count(*) FROM event WHERE (' || condition || ')'
+        EXECUTE 'SELECT count(*) FROM clinical_event WHERE (' || condition || ')'
             || ' AND NOT (period @~ $3)'
             INTO wrongly_found USING searched.value, chronon, asked;
-        EXECUTE 'SELECT count(*) FROM event WHERE period @@ $3'
+        EXECUTE 'SELECT count(*) FROM clinical_event WHERE period @@ $3'
             || ' AND (' || condition || ') IS NOT TRUE'
             INTO wrongly_missed USING searched.value, chronon, asked;
         IF wrongly_found <> 0 OR wrongly_missed <> 0 THEN
@@ -248,10 +248,10 @@ BEGIN
                 searched.id, wrongly_found, wrongly_missed;
         END IF;
 
-        EXECUTE 'SELECT count(*) FROM event WHERE (' || condition || ')'
+        EXECUTE 'SELECT count(*) FROM clinical_event WHERE (' || condition || ')'
             || ' AND NOT (period @@ $3)'
             INTO found_outside_must_match USING searched.value, chronon, asked;
-        EXECUTE 'SELECT count(*) FROM event WHERE period @~ $3'
+        EXECUTE 'SELECT count(*) FROM clinical_event WHERE period @~ $3'
             || ' AND (' || condition || ') IS NOT TRUE'
             INTO may_match_left_out USING searched.value, chronon, asked;
 

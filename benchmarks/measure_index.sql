@@ -1,7 +1,7 @@
 -- SPDX-FileCopyrightText: Junzhe Wang <research@junzhewang.de>
 -- SPDX-License-Identifier: MIT
 
--- A first measurement of the GiST index over `event (period)`, in the
+-- A first measurement of the GiST index over `clinical_event (period)`, in the
 -- database that `make load` filled. `make measure` runs it.
 --
 -- It builds the index, and then runs a list of queries, each a relation of
@@ -21,7 +21,7 @@
 DROP TABLE IF EXISTS measurement;
 DROP TABLE IF EXISTS query;
 DROP TABLE IF EXISTS index_build;
-DROP INDEX IF EXISTS event_period;
+DROP INDEX IF EXISTS clinical_event_period;
 
 -- A table that was just loaded has no page marked as visible to every
 -- transaction, and a scan that could count from an index alone then looks
@@ -30,7 +30,7 @@ DROP INDEX IF EXISTS event_period;
 -- load and another some minutes later. The pages are marked here, before
 -- anything is measured. It cannot be done in benchmarks/load.sql, which
 -- runs in one transaction.
-VACUUM (ANALYZE) event;
+VACUUM (ANALYZE) clinical_event;
 
 -- One row for an index: the time to build it, in milliseconds, and its
 -- size. benchmarks/measure_tstzrange.sql adds the row of its index.
@@ -48,29 +48,29 @@ DECLARE
     began timestamptz;
 BEGIN
     began := clock_timestamp();
-    CREATE INDEX event_period ON event USING gist (period);
+    CREATE INDEX clinical_event_period ON clinical_event USING gist (period);
     INSERT INTO index_build (name, build_ms, bytes)
     VALUES (
-        'event_period',
+        'clinical_event_period',
         extract(epoch FROM clock_timestamp() - began) * 1000,
-        pg_relation_size('event_period')
+        pg_relation_size('clinical_event_period')
     );
 END
 $$;
 
 SELECT
-    (SELECT count(*) FROM event) AS rows,
-    pg_size_pretty(pg_relation_size('event')) AS table_size,
+    (SELECT count(*) FROM clinical_event) AS rows,
+    pg_size_pretty(pg_relation_size('clinical_event')) AS table_size,
     pg_size_pretty(index_build.bytes) AS index_size,
     round(index_build.build_ms::numeric, 3) AS build_ms
 FROM index_build
-WHERE index_build.name = 'event_period';
+WHERE index_build.name = 'clinical_event_period';
 
 -- The queries. `value` is the relation and the interval as the operators
 -- take them; `relation`, `mode` and `span` say in words what it was made
--- from. `encounter` is the `id` of the row of `event` whose period the
+-- from. `encounter` is the `id` of the row of `clinical_event` whose period the
 -- interval is, for a query whose interval is taken from the data, and null
--- for the others. It is no reference to `event`, so that
+-- for the others. It is no reference to `clinical_event`, so that
 -- benchmarks/load.sql can drop that table.
 CREATE TABLE query (
     id integer GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
@@ -130,8 +130,8 @@ WITH shared AS (
         encounter.stop_text,
         count(*) FILTER (WHERE other.stop_time < encounter.stop_time) AS starting,
         count(*) FILTER (WHERE other.stop_time = encounter.stop_time) AS equal
-    FROM event AS encounter
-    JOIN event AS other
+    FROM clinical_event AS encounter
+    JOIN clinical_event AS other
         ON other.start_time = encounter.start_time AND other.id <> encounter.id
     WHERE encounter.kind = 'encounter'
     GROUP BY encounter.id, encounter.start_text, encounter.stop_text
@@ -207,8 +207,8 @@ BEGIN
         -- The value of the query is the parameter `$1` and never part of
         -- the text.
         statement := CASE searched.mode
-            WHEN 'MustMatch' THEN 'SELECT count(*) FROM event WHERE period @@ $1'
-            ELSE 'SELECT count(*) FROM event WHERE period @~ $1'
+            WHEN 'MustMatch' THEN 'SELECT count(*) FROM clinical_event WHERE period @@ $1'
+            ELSE 'SELECT count(*) FROM clinical_event WHERE period @~ $1'
         END;
 
         FOREACH scan IN ARRAY ARRAY['index', 'every row'] LOOP
@@ -230,7 +230,7 @@ BEGIN
             -- was taken.
             names_index := false;
             FOR line IN EXECUTE 'EXPLAIN ' || statement USING searched.value LOOP
-                names_index := names_index OR position('event_period' IN line) > 0;
+                names_index := names_index OR position('clinical_event_period' IN line) > 0;
             END LOOP;
             IF names_index <> (scan = 'index') THEN
                 RAISE EXCEPTION 'query %: the plan for "%" does not read the table that way',

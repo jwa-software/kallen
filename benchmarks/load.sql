@@ -7,7 +7,7 @@
 --
 -- A file of Synthea goes into a table of its own first, column for column
 -- and every column as text, so that nothing is read into a type before the
--- whole file is in. The four tables are then put into one, `event`, where a
+-- whole file is in. The four tables are then put into one, `clinical_event`, where a
 -- start and a stop become a `kallen_interval`.
 --
 -- The script can be run again: it removes what it made before.
@@ -17,7 +17,7 @@
 -- A date with no offset is read at UTC, as the extension reads one.
 SET TIME ZONE 'UTC';
 
-DROP TABLE IF EXISTS event;
+DROP TABLE IF EXISTS clinical_event;
 DROP TABLE IF EXISTS synthea_encounters;
 DROP TABLE IF EXISTS synthea_conditions;
 DROP TABLE IF EXISTS synthea_medications;
@@ -123,7 +123,12 @@ CREATE TABLE synthea_procedures (
 -- for what has not ended. An end of such a range is one point of time, so a
 -- date is here the first microsecond of its day and no more. It is the
 -- column that benchmarks/measure_tstzrange.sql compares `period` with.
-CREATE TABLE event (
+--
+-- `lower_earliest`, `lower_latest`, `upper_earliest` and `upper_latest` are
+-- the four chronons of `period` as plain numbers, for the baselines of
+-- benchmarks/measure_baselines.sql, which compute without the extension.
+-- An infinity is the number that the extension itself keeps for it.
+CREATE TABLE clinical_event (
     id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
     patient uuid NOT NULL,
     kind text NOT NULL,
@@ -133,57 +138,97 @@ CREATE TABLE event (
     start_time timestamptz NOT NULL,
     stop_time timestamptz,
     period kallen_interval NOT NULL,
-    time_range tstzrange NOT NULL
+    time_range tstzrange NOT NULL,
+    lower_earliest bigint NOT NULL,
+    lower_latest bigint NOT NULL,
+    upper_earliest bigint NOT NULL,
+    upper_latest bigint NOT NULL
 );
 
 -- The rows are put in in one fixed order, so that a row has the same `id`
 -- in every database that is loaded from the same files.
-INSERT INTO event (
-    patient, kind, code, start_text, stop_text, start_time, stop_time, period, time_range
+--
+-- The statement is in three steps, from the inside out: `line` is a line of
+-- one of the four files; `read` adds its period; `written` adds the four
+-- chronons of that period.
+INSERT INTO clinical_event (
+    patient, kind, code, start_text, stop_text, start_time, stop_time, period, time_range,
+    lower_earliest, lower_latest, upper_earliest, upper_latest
 )
 SELECT
-    line.patient::uuid,
-    line.kind,
-    line.code,
-    line.start_text,
-    line.stop_text,
-    line.start_text::timestamptz,
-    line.stop_text::timestamptz,
-    (
-        '[@'
-        || replace(line.start_text, 'Z', '.000000Z')
-        || ', '
-        || coalesce('@' || replace(line.stop_text, 'Z', '.000000Z'), 'infinity')
-        || ']'
-    )::kallen_interval,
+    written.patient::uuid,
+    written.kind,
+    written.code,
+    written.start_text,
+    written.stop_text,
+    written.start_text::timestamptz,
+    written.stop_text::timestamptz,
+    written.period,
     -- A null for the upper end makes a range with no upper end.
-    tstzrange(line.start_text::timestamptz, line.stop_text::timestamptz, '[]')
+    tstzrange(written.start_text::timestamptz, written.stop_text::timestamptz, '[]'),
+    -- An instant that is one chronon is written as that one number, so the
+    -- second number of an end is missing and is the first.
+    written.chronons[1]::bigint,
+    coalesce(written.chronons[2], written.chronons[1])::bigint,
+    written.chronons[3]::bigint,
+    coalesce(written.chronons[4], written.chronons[3])::bigint
 FROM (
-    SELECT patient, 'encounter' AS kind, code, start AS start_text, nullif(stop, '') AS stop_text
-    FROM synthea_encounters
-    UNION ALL
-    SELECT patient, 'condition', code, start, nullif(stop, '')
-    FROM synthea_conditions
-    UNION ALL
-    SELECT patient, 'medication', code, start, nullif(stop, '')
-    FROM synthea_medications
-    UNION ALL
-    SELECT patient, 'procedure', code, start, nullif(stop, '')
-    FROM synthea_procedures
-) AS line
--- The two texts of a line have one form, a date or a date-time at UTC with
--- every field at its full width, so their order as texts is their order in
--- time.
-WHERE line.stop_text IS NULL OR line.start_text <= line.stop_text
-ORDER BY line.start_text, line.kind, line.patient, line.code, line.stop_text;
+    SELECT
+        read.*,
+        -- The text of a period is `[1..3, 5..7]`, `[1, 5]` or a mix of the
+        -- two forms, with `infinity` for an end that is not there. The
+        -- chronons are taken from that text, so that they are what the
+        -- extension read and not a second reading of the dates. The number
+        -- is that of `POSITIVE_INFINITY_VALUE` in the core. A text of
+        -- another form gives a null here, which the table refuses.
+        regexp_match(
+            replace(read.period::text, 'infinity', '4000000000000000000'),
+            '^\[(-?\d+)(?:\.\.(-?\d+))?, (-?\d+)(?:\.\.(-?\d+))?\]$'
+        ) AS chronons
+    FROM (
+        SELECT
+            line.*,
+            (
+                '[@'
+                || replace(line.start_text, 'Z', '.000000Z')
+                || ', '
+                || coalesce('@' || replace(line.stop_text, 'Z', '.000000Z'), 'infinity')
+                || ']'
+            )::kallen_interval AS period
+        FROM (
+            SELECT
+                patient,
+                'encounter' AS kind,
+                code,
+                start AS start_text,
+                nullif(stop, '') AS stop_text
+            FROM synthea_encounters
+            UNION ALL
+            SELECT patient, 'condition', code, start, nullif(stop, '')
+            FROM synthea_conditions
+            UNION ALL
+            SELECT patient, 'medication', code, start, nullif(stop, '')
+            FROM synthea_medications
+            UNION ALL
+            SELECT patient, 'procedure', code, start, nullif(stop, '')
+            FROM synthea_procedures
+        ) AS line
+        -- The two texts of a line have one form, a date or a date-time at
+        -- UTC with every field at its full width, so their order as texts
+        -- is their order in time.
+        WHERE line.stop_text IS NULL OR line.start_text <= line.stop_text
+    ) AS read
+) AS written
+ORDER BY written.start_text, written.kind, written.patient, written.code, written.stop_text;
 
-ANALYZE event;
+ANALYZE clinical_event;
 
 -- What was read and what was left out, for each kind.
 SELECT
     read.kind,
     read.lines,
-    read.lines - (SELECT count(*) FROM event WHERE event.kind = read.kind) AS left_out
+    read.lines
+        - (SELECT count(*) FROM clinical_event WHERE clinical_event.kind = read.kind) AS left_out
 FROM (
     SELECT 'encounter' AS kind, count(*) AS lines FROM synthea_encounters
     UNION ALL

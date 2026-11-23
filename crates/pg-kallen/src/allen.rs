@@ -226,12 +226,14 @@ pub(crate) mod tests {
                allen_contains(a.x, b.x), allen_finished_by(a.x, b.x)
         FROM near a, near b";
 
-    const INPUT: &str = include_str!(concat!(
+    /// The questions of the fixtures of the oracle, one a line.
+    pub(crate) const INPUT: &str = include_str!(concat!(
         env!("CARGO_MANIFEST_DIR"),
         "/../../oracle/fixtures/input.txt"
     ));
 
-    const EXPECTED: &str = include_str!(concat!(
+    /// The answers that the fixtures expect, in the lines of [`INPUT`].
+    pub(crate) const EXPECTED: &str = include_str!(concat!(
         env!("CARGO_MANIFEST_DIR"),
         "/../../oracle/fixtures/expected.txt"
     ));

@@ -13,7 +13,6 @@
 
 use crate::allen::{self, Relation};
 use crate::interval::Interval;
-use crate::kleene3::Kleene3;
 
 /// The hull and the kernel: eight chronons, 64 bytes.
 ///
@@ -62,24 +61,6 @@ pub fn union(k1: Key, k2: Key) -> Key {
     }
 }
 
-/// Whether an answer is `True`.
-///
-/// * `v` -- the answer of a relation.
-///
-/// * Returns `false` for `Unknown` and for `False`.
-pub const fn is_true(v: Kleene3) -> bool {
-    matches!(v, Kleene3::True)
-}
-
-/// Whether an answer is not `False`.
-///
-/// * `v` -- the answer of a relation.
-///
-/// * Returns `true` for `True` and for `Unknown`.
-pub const fn is_not_false(v: Kleene3) -> bool {
-    matches!(v, Kleene3::True | Kleene3::Unknown)
-}
-
 /// Whether an interval matches in the mode `MustMatch`.
 ///
 /// * `r` -- the relation searched for.
@@ -88,7 +69,7 @@ pub const fn is_not_false(v: Kleene3) -> bool {
 ///
 /// * Returns `true` when the relation is `True` from `x` to `q`.
 pub fn must_match(r: Relation, x: Interval, q: Interval) -> bool {
-    is_true(allen::holds(r, x, q))
+    allen::holds(r, x, q).is_true()
 }
 
 /// Whether an interval matches in the mode `MayMatch`.
@@ -99,7 +80,7 @@ pub fn must_match(r: Relation, x: Interval, q: Interval) -> bool {
 ///
 /// * Returns `true` when the relation is not `False` from `x` to `q`.
 pub fn may_match(r: Relation, x: Interval, q: Interval) -> bool {
-    is_not_false(allen::holds(r, x, q))
+    allen::holds(r, x, q).is_not_false()
 }
 
 /// Whether an interval is an answer to a search.

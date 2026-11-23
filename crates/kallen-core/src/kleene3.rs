@@ -15,7 +15,7 @@ pub enum Kleene3 {
     True = 2,
 }
 
-/// The two connectives, and the way in from a `bool`.
+/// The two connectives, the way in from a `bool`, and the three ways back.
 impl Kleene3 {
     /// The conjunction of Kleene.
     ///
@@ -52,5 +52,34 @@ impl Kleene3 {
     /// * Returns `True` or `False`, never `Unknown`.
     pub const fn from_bool(b: bool) -> Kleene3 {
         if b { Kleene3::True } else { Kleene3::False }
+    }
+
+    /// The decision, when the value is known: the way back from
+    /// [`Kleene3::from_bool`].
+    ///
+    /// * Returns `None` for `Unknown`. The result is not a `bool`, because
+    ///   that would put `Unknown` with `true` or with `false` without
+    ///   saying which; [`Kleene3::is_true`] and [`Kleene3::is_not_false`]
+    ///   are the two ways to do that, each under its own name.
+    pub const fn to_bool(self) -> Option<bool> {
+        match self {
+            Kleene3::True => Some(true),
+            Kleene3::Unknown => None,
+            Kleene3::False => Some(false),
+        }
+    }
+
+    /// Whether the value is `True`.
+    ///
+    /// * Returns `false` for `Unknown` and for `False`.
+    pub const fn is_true(self) -> bool {
+        matches!(self, Kleene3::True)
+    }
+
+    /// Whether the value is not `False`.
+    ///
+    /// * Returns `true` for `True` and for `Unknown`.
+    pub const fn is_not_false(self) -> bool {
+        matches!(self, Kleene3::True | Kleene3::Unknown)
     }
 }

@@ -153,9 +153,10 @@ load:
 	"$$bin/psql" --host localhost --port 28818 --dbname "$(DATABASE)" \
 		--set ON_ERROR_STOP=1 --single-transaction --file benchmarks/load.sql
 
-# Runs benchmarks/measure_index.sql, benchmarks/measure_tstzrange.sql and
-# benchmarks/measure_baselines.sql, in that order, in the database that
-# `make load` filled; each reads what those before it measured. What they
+# Runs benchmarks/measure_pg_kallen.sql, benchmarks/measure_tstzrange.sql,
+# benchmarks/measure_baselines.sql and benchmarks/measure_truncation.sql,
+# in that order, in the database that `make load` filled; each reads what
+# those before it made. What they
 # measure is the library that is installed at that moment, so `make
 # install` has to be the last thing that installed one.
 #
@@ -168,9 +169,10 @@ measure:
 	mkdir -p benchmarks/results
 	bin="$$(dirname "$$($(CARGO) pgrx info pg-config pg18)")" && \
 	"$$bin/psql" --host localhost --port 28818 --dbname "$(DATABASE)" \
-		--set ON_ERROR_STOP=1 --file benchmarks/measure_index.sql \
+		--set ON_ERROR_STOP=1 --file benchmarks/measure_pg_kallen.sql \
 		--file benchmarks/measure_tstzrange.sql \
-		--file benchmarks/measure_baselines.sql && \
+		--file benchmarks/measure_baselines.sql \
+		--file benchmarks/measure_truncation.sql && \
 	PGHOST=localhost PGPORT=28818 PGDATABASE="$(DATABASE)" \
 	SYNTHEA_VERSION="$(SYNTHEA_VERSION)" POPULATION="$(POPULATION)" SEED="$(SEED)" \
 		sh benchmarks/write_environment.sh "$$bin/psql" \

@@ -3,12 +3,12 @@ SPDX-FileCopyrightText: Junzhe Wang <research@junzhewang.de>
 SPDX-License-Identifier: MIT
 -->
 
-# kallen
+# KAllen
 Proved, Indexed, Measured: A Kleene-Allen Interval Calculus for Imprecise Clinical Times in PostgreSQL
 
 A clinical record often gives a time only to the day or to the month. Such a time is not one point: "3 May" is some time on that day. A query that treats it as one point returns results that the record does not support.
 
-**kallen** compares intervals whose ends are known only up to a range. A comparison returns `true`, `false`, or *unknown*, and it returns `true` or `false` only when that result holds for every time that the record allows. The comparisons are proved in Rocq, written again in Rust, and served from PostgreSQL as an extension with a GiST index.
+**KAllen** compares intervals whose ends are known only up to a range. A comparison returns `true`, `false`, or *unknown*, and it returns `true` or `false` only when that result holds for every time that the record allows. The comparisons are proved in Rocq, written again in Rust, and served from PostgreSQL as an extension with a GiST index.
 
 ## A quick look
 
@@ -128,7 +128,8 @@ Run the targets in this order.
 - It measures the build that is installed. `make test` installs a build of its own, so run `make install` again after it.
 - First, each query runs through the GiST index and by reading every row. The script stops when the two ways find different rows.
 - Then the same queries run on a `tstzrange` of PostgreSQL with its own GiST index. The output says how many of the rows that the range finds `MustMatch` does not find, and how many rows of `MayMatch` the range leaves out.
-- Last, the same queries run without the extension: once with comparisons written into the statement, and once with a function of PL/pgSQL. The script stops when either finds other rows than the extension.
+- Then the same queries run without the extension: once with comparisons written into the statement, and once with a function of PL/pgSQL. The script stops when either finds other rows than the extension.
+- Last, the times of a share of the records are cut down to the day or to the month, and each query runs on what is left. The output says how many rows a `tstzrange` then finds or misses wrongly, against the times as they were. The script stops when `MustMatch` finds a row that is not in the relation for those times, or when `MayMatch` misses one that is.
 
 ## Result files
 
@@ -136,10 +137,11 @@ Run the targets in this order.
 
 | File | Content |
 |:---|:---|
-| `index.csv` | Each query through the index and by reading every row: the rows found and the two times. |
+| `pg_kallen.csv` | Each query through the index and by reading every row: the rows found and the two times. |
 | `tstzrange.csv` | Each query on `kallen_interval` and on `tstzrange`: the rows found and the two times. |
 | `baselines.csv` | Each query with the extension, with comparisons in the statement, and with the function of PL/pgSQL: the rows found and the times. |
-| `indexes.csv` | The time to build each index, and its size. |
+| `truncation.csv` | Each query on times cut down to the day or the month: the rows for which the relation holds, the rows that `tstzrange` finds or misses wrongly, and the rows that `MustMatch` and `MayMatch` find. |
+| `index_build.csv` | The time to build each index, and its size. |
 | `environment.csv` | The time of the run, the machine, the versions, the commit, the size of the data, and the commands that take the measurement again. |
 
 ## Licence

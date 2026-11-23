@@ -10,7 +10,7 @@
 //! instant its earliest and its latest chronon, an interval its lower and
 //! its upper end, a key its hull and its kernel.
 //!
-//! The three tables of names are public because a test that writes
+//! The four tables of names are public because a test that writes
 //! questions takes the names from them.
 
 use kallen_core::{Bound, Chronon, Instant, Interval, Key, Kleene3, Mode, Relation};
@@ -67,6 +67,16 @@ pub const OPERATORS: [(&str, Operator); 16] = [
     ("meets_after", cql::meets_after),
     ("included_in", cql::included_in),
     ("properly_included_in", cql::properly_included_in),
+];
+
+/// A comparison of CQL between two date-times, by precision.
+pub type Comparison = fn(PartialDateTime, PartialDateTime) -> Kleene3;
+
+/// The three comparisons of CQL under the names of their functions.
+pub const COMPARISONS: [(&str, Comparison); 3] = [
+    ("equal", cql::equal),
+    ("less", cql::less),
+    ("less_or_equal", cql::less_or_equal),
 ];
 
 /// Why a question cannot be answered; the oracle writes it after "error: ".
@@ -150,6 +160,19 @@ fn operator(word: &str) -> Result<Operator, Refusal> {
         .find(|(name, _)| *name == word)
         .map(|(_, o)| *o)
         .ok_or_else(|| format!("not an operator: {word}"))
+}
+
+/// Reads the name of a comparison of CQL.
+///
+/// * `word` -- a name as in [`COMPARISONS`].
+///
+/// * Returns the refusal "not a comparison" for any other word.
+fn comparison(word: &str) -> Result<Comparison, Refusal> {
+    COMPARISONS
+        .iter()
+        .find(|(name, _)| *name == word)
+        .map(|(_, c)| *c)
+        .ok_or_else(|| format!("not a comparison: {word}"))
 }
 
 /// Reads a mode of search.
@@ -325,6 +348,26 @@ fn answer(words: &[&str]) -> Result<String, Refusal> {
                 *field = number(word)?;
             }
             partial_date_time(p, fields).map_or("none".to_string(), |x| instant_text(x.instant()))
+        },
+        ["compare", c, rest @ ..] if rest.len() == 18 => {
+            let c = comparison(c)?;
+            // Two date-times, each a precision and eight numbers. Every
+            // word of both is read before either is asked whether it names
+            // a civil time, so a word that cannot be read is refused also
+            // beside a date-time that names none.
+            let mut values = [None, None];
+            for (value, words) in values.iter_mut().zip(rest.chunks(9)) {
+                let p = precision(words[0])?;
+                let mut fields = [0; 8];
+                for (field, word) in fields.iter_mut().zip(&words[1..]) {
+                    *field = number(word)?;
+                }
+                *value = partial_date_time(p, fields);
+            }
+            match values {
+                [Some(x), Some(y)] => kleene_text(c(x, y)),
+                _ => "none".to_string(),
+            }
         },
         _ => return Err("not a question".to_string()),
     };

@@ -237,6 +237,30 @@ fn date_time_words(g: &mut Generator) -> Vec<String> {
     fields.iter().map(i64::to_string).collect()
 }
 
+/// Draws a date-time near another one, for a comparison of the two.
+///
+/// Two date-times drawn apart differ in the year almost always, so a
+/// comparison of them by precision would be decided at its first field.
+/// Here the two agree in every field before one drawn at random, and so
+/// the comparison can end at any field, in a tie, or where only one of the
+/// two writes a field.
+///
+/// * `g` -- moved on.
+/// * `words` -- the eight words of a date-time, as [`date_time_words`]
+///   gives them.
+///
+/// * Returns eight words: those of `words` up to a place drawn at random,
+///   which may be past the last, and words drawn anew from there on.
+fn date_time_words_near(g: &mut Generator, words: &[String]) -> Vec<String> {
+    let drawn = date_time_words(g);
+    let place = g.draw_below(words.len() as u64 + 1) as usize;
+    words[..place]
+        .iter()
+        .chain(&drawn[place..])
+        .cloned()
+        .collect()
+}
+
 /// Puts one fault into a question: a word that names no question, a word
 /// too few or too many, a word that is no number and no name, or a number
 /// that is not a chronon.
@@ -271,12 +295,12 @@ fn spoil(g: &mut Generator, words: &mut Vec<String>) {
 ///
 /// * `g` -- moved on.
 ///
-/// * Returns a question of one of the seven kinds that the oracle
+/// * Returns a question of one of the eight kinds that the oracle
 ///   answers; one in [`FAULT_RATE`] carries a fault and is refused.
 fn random_question(g: &mut Generator) -> String {
     let source = g.pick(&[Source::Near, Source::Near, Source::Edge, Source::Mixed]);
     let relation = g.pick(&protocol::RELATIONS).0.to_string();
-    let mut words = match g.draw_below(10) {
+    let mut words = match g.draw_below(12) {
         0 | 1 => {
             let mut words = vec!["holds".to_string(), relation];
             words.extend(chronon_words(g, source, 8));
@@ -308,6 +332,17 @@ fn random_question(g: &mut Generator) -> String {
             let mut words = vec!["interval".to_string(), g.pick(&BOUNDS).to_string()];
             words.extend(chronon_words(g, source, 4));
             words.push(g.pick(&BOUNDS).to_string());
+            words
+        },
+        9 | 10 => {
+            let comparison = g.pick(&protocol::COMPARISONS).0.to_string();
+            let first = date_time_words(g);
+            let second = date_time_words_near(g, &first);
+            let mut words = vec!["compare".to_string(), comparison];
+            words.push(g.pick(&protocol::PRECISIONS).0.to_string());
+            words.extend(first);
+            words.push(g.pick(&protocol::PRECISIONS).0.to_string());
+            words.extend(second);
             words
         },
         _ => {

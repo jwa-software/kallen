@@ -10,7 +10,9 @@ models that share no code with it:
 - exact intervals, from the wording of Allen and of the CQL specification;
 - intervals with uncertain ends, from a second implementation of the
   three-valued comparisons;
-- instants, from the calendar of Python's datetime.
+- instants, from the calendar of Python's datetime;
+- the comparison of two date-times by precision, from the wording of the CQL
+  specification, on lists of the fields that each value writes.
 
 The build does not run this script: the two files it writes are in the
 repository, and the test only compares the oracle with them. Run it by hand
@@ -261,6 +263,53 @@ def instant(precision, year, month, day, hour, minute, second, microsecond, offs
         first = datetime.datetime(year, month, day, hour, minute, second, microsecond)
     start = microseconds_from_origin(first) - offset * 60 * 10**6
     return start, start + unit_length(precision, year, month) - 1
+
+
+# ---------------------------------------------------------------------------
+# The comparison of two date-times by precision. CQL 2.0.0, Appendix B,
+# "Comparison Operators": the fields are compared from the year down; two
+# that differ decide, a field that only one value has gives null, and where
+# the fields end the two values are tied. Seconds and milliseconds are one
+# field, a decimal, and milliseconds that are not there count as .0.
+# ---------------------------------------------------------------------------
+
+
+def written_fields(
+    precision, year, month, day, hour, minute, second, microsecond, offset
+):
+    """The fields that a date-time writes, from the year down.
+
+    The second and its fraction are one field, counted in microseconds; the
+    part of the fraction that the precision does not reach is zero. The
+    offset is no field: the rule is for two values of one offset.
+    """
+    count = {"year": 1, "month": 2, "day": 3, "hour": 4, "minute": 5}.get(precision, 6)
+    fraction = {
+        "millisecond": microsecond - microsecond % 1000,
+        "microsecond": microsecond,
+    }.get(precision, 0)
+    return [year, month, day, hour, minute, second * 10**6 + fraction][:count]
+
+
+def cql_compare(first, second):
+    """-1 or 1 when a field decides, 0 for a tie, None for the null of CQL.
+
+    The two arguments are lists of written fields. The fields that both
+    write are compared in order; when all of those are the same, the values
+    are tied if neither writes more, and else one has a field that the other
+    has not.
+    """
+    for a, b in zip(first, second):
+        if a != b:
+            return -1 if a < b else 1
+    return 0 if len(first) == len(second) else None
+
+
+CQL_COMPARISONS = {
+    "equal": lambda outcome: outcome == 0,
+    "less": lambda outcome: outcome < 0,
+    "less_or_equal": lambda outcome: outcome <= 0,
+}
 
 
 # ---------------------------------------------------------------------------
@@ -532,7 +581,121 @@ def questions_and_answers():
     ):
         ask("instant " + fields, "none")
 
+    def ask_comparison(name, first, second):
+        """first and second are a precision and the eight numbers."""
+        outcome = cql_compare(written_fields(*first), written_fields(*second))
+        if outcome is None:
+            answer = UNKNOWN
+        else:
+            answer = TRUE if CQL_COMPARISONS[name](outcome) else FALSE
+        words = [name, *map(str, first), *map(str, second)]
+        ask("compare " + " ".join(words), KLEENE_TEXT[answer])
+
+    # Two date-times by precision, each pair under the three comparisons:
+    # a tie at the month, though the days that are not read differ; the
+    # same two days, which the day decides; a month against a day of it,
+    # either way round, where only one writes the day; two months that
+    # differ; a month after a day, decided before the day is reached; a tie
+    # at the year; a year against a microsecond of the next year.
+    # Then the second with its fraction as one field: a second against the
+    # same second with a fraction of zero, a tie; the fraction that the
+    # second does not read counts as zero; a second against half a second
+    # later; a millisecond against a microsecond inside it and against its
+    # first one; a minute against a second of it, where only one writes the
+    # second; two hours; one microsecond with itself. Last, two offsets:
+    # the fields are compared as they are written.
+    for first, second in (
+        (("month", 2026, 5, 3, 0, 0, 0, 0, 0), ("month", 2026, 5, 20, 0, 0, 0, 0, 0)),
+        (("day", 2026, 5, 3, 0, 0, 0, 0, 0), ("day", 2026, 5, 20, 0, 0, 0, 0, 0)),
+        (("month", 2026, 5, 3, 0, 0, 0, 0, 0), ("day", 2026, 5, 20, 0, 0, 0, 0, 0)),
+        (("day", 2026, 5, 20, 0, 0, 0, 0, 0), ("month", 2026, 5, 3, 0, 0, 0, 0, 0)),
+        (("month", 2026, 5, 3, 0, 0, 0, 0, 0), ("month", 2026, 7, 3, 0, 0, 0, 0, 0)),
+        (("month", 2026, 7, 3, 0, 0, 0, 0, 0), ("day", 2026, 5, 20, 0, 0, 0, 0, 0)),
+        (("year", 2026, 5, 3, 0, 0, 0, 0, 0), ("year", 2026, 11, 22, 7, 8, 9, 10, 0)),
+        (
+            ("year", 2025, 12, 31, 0, 0, 0, 0, 0),
+            ("microsecond", 2026, 1, 1, 0, 0, 0, 0, 0),
+        ),
+        (
+            ("second", 2026, 5, 20, 10, 0, 0, 0, 0),
+            ("millisecond", 2026, 5, 20, 10, 0, 0, 0, 0),
+        ),
+        (
+            ("second", 2026, 5, 20, 10, 0, 0, 999999, 0),
+            ("millisecond", 2026, 5, 20, 10, 0, 0, 0, 0),
+        ),
+        (
+            ("second", 2026, 5, 20, 10, 0, 0, 0, 0),
+            ("millisecond", 2026, 5, 20, 10, 0, 0, 500000, 0),
+        ),
+        (
+            ("millisecond", 2026, 5, 20, 10, 0, 0, 123456, 0),
+            ("microsecond", 2026, 5, 20, 10, 0, 0, 123456, 0),
+        ),
+        (
+            ("millisecond", 2026, 5, 20, 10, 0, 0, 123456, 0),
+            ("microsecond", 2026, 5, 20, 10, 0, 0, 123000, 0),
+        ),
+        (
+            ("minute", 2026, 5, 20, 10, 30, 0, 0, 0),
+            ("second", 2026, 5, 20, 10, 30, 0, 0, 0),
+        ),
+        (("hour", 2026, 5, 20, 10, 0, 0, 0, 0), ("hour", 2026, 5, 20, 11, 0, 0, 0, 0)),
+        (
+            ("microsecond", 9999, 12, 31, 23, 59, 59, 999999, 0),
+            ("microsecond", 9999, 12, 31, 23, 59, 59, 999999, 0),
+        ),
+        (
+            ("hour", 2026, 5, 20, 10, 0, 0, 0, 120),
+            ("hour", 2026, 5, 20, 10, 0, 0, 0, 0),
+        ),
+    ):
+        for name in CQL_COMPARISONS:
+            ask_comparison(name, first, second)
+
+    # Pairs drawn at random. The second date-time has the fields of the
+    # first up to a place drawn at random and its own from there on, so the
+    # comparison can end at any field; the offset is that of the first.
+    for _ in range(60):
+        numbers = []
+        for _ in range(2):
+            year = draw.randint(1, 9999)
+            month = draw.randint(1, 12)
+            numbers.append(
+                [
+                    year,
+                    month,
+                    draw.randint(1, 28),
+                    draw.randint(0, 23),
+                    draw.randint(0, 59),
+                    draw.randint(0, 59),
+                    draw.randint(0, 999999),
+                ]
+            )
+        place = draw.randint(0, 7)
+        offset = draw.randint(-840, 840)
+        first = (draw.choice(precisions), *numbers[0], offset)
+        second = (
+            draw.choice(precisions),
+            *numbers[0][:place],
+            *numbers[1][place:],
+            offset,
+        )
+        ask_comparison(draw.choice(list(CQL_COMPARISONS)), first, second)
+
+    # A date-time that names no civil time, on either side.
+    ask("compare equal day 2026 2 30 0 0 0 0 0 day 2026 5 20 0 0 0 0 0", "none")
+    ask("compare less day 2026 5 20 0 0 0 0 0 hour 2026 5 20 24 0 0 0 0", "none")
+
     # Questions that the oracle refuses.
+    ask(
+        "compare same day 2026 5 3 0 0 0 0 0 day 2026 5 20 0 0 0 0 0",
+        "error: not a comparison: same",
+    )
+    ask(
+        "compare same day 2026 2 30 0 0 0 0 0 day 2026 5 20 0 0 0 0 0",
+        "error: not a comparison: same",
+    )
     ask("holds within 1 1 2 2 4 4 5 5", "error: not a relation: within")
     ask("cql precedes 1 1 2 2 4 4 5 5", "error: not an operator: precedes")
     ask(

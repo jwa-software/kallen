@@ -1,0 +1,17 @@
+# SPDX-FileCopyrightText: Junzhe Wang <research@junzhewang.de>
+# SPDX-License-Identifier: MIT
+
+[package]
+name = "kallen-conformance"
+description = "Reads the interval tests of the CQL test suite, to run them against kallen-core"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+authors.workspace = true
+repository.workspace = true
+publish = false
+
+[dependencies]
+kallen-core = { version = "0.1.0", path = "../kallen-core" }
+roxmltree = "0.21.2"

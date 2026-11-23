@@ -108,23 +108,24 @@ let relations =
   ]
 ;;
 
+(* The 16 KAllen operators under the names of their functions. *)
 let operators =
-  [ "before", Cql.before
-  ; "same_or_before", Cql.same_or_before
-  ; "meets_before", Cql.meets_before
-  ; "meets", Cql.meets
-  ; "overlaps", Cql.overlaps
-  ; "overlaps_before", Cql.overlaps_before
-  ; "overlaps_after", Cql.overlaps_after
-  ; "starts", Cql.starts
-  ; "ends", Cql.ends
-  ; "includes", Cql.includes
-  ; "properly_includes", Cql.properly_includes
-  ; "after", Cql.after
-  ; "same_or_after", Cql.same_or_after
-  ; "meets_after", Cql.meets_after
-  ; "included_in", Cql.included_in
-  ; "properly_included_in", Cql.properly_included_in
+  [ "before", Operator.before
+  ; "same_or_before", Operator.same_or_before
+  ; "meets_before", Operator.meets_before
+  ; "meets", Operator.meets
+  ; "overlaps", Operator.overlaps
+  ; "overlaps_before", Operator.overlaps_before
+  ; "overlaps_after", Operator.overlaps_after
+  ; "starts", Operator.starts
+  ; "ends", Operator.ends
+  ; "includes", Operator.includes
+  ; "properly_includes", Operator.properly_includes
+  ; "after", Operator.after
+  ; "same_or_after", Operator.same_or_after
+  ; "meets_after", Operator.meets_after
+  ; "included_in", Operator.included_in
+  ; "properly_included_in", Operator.properly_included_in
   ]
 ;;
 
@@ -194,7 +195,7 @@ let evaluate words =
          (named "a relation" relations r)
          (interval a1 a2 a3 a4)
          (interval b1 b2 b3 b4))
-  | [ "cql"; o; a1; a2; a3; a4; b1; b2; b3; b4 ] ->
+  | [ "operator"; o; a1; a2; a3; a4; b1; b2; b3; b4 ] ->
     kleene_text
       ((named "an operator" operators o) (interval a1 a2 a3 a4) (interval b1 b2 b3 b4))
   | [ "classification"; a; b; c; d ] ->

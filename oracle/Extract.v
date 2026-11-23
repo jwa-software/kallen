@@ -15,6 +15,7 @@ From KAllen Require Import Precision.
 From KAllen Require Import PartialDateTime.
 From KAllen Require Import Interval.
 From KAllen Require Import Allen.
+From KAllen Require Import Operator.
 From KAllen Require Import Cql.
 From KAllen Require Import Index.
 
@@ -64,5 +65,6 @@ Extraction "KAllen.ml"
   KAllen.PartialDateTime.PartialDateTime
   KAllen.Interval.Interval
   KAllen.Allen.Allen
+  KAllen.Operator.Operator
   KAllen.Cql.Cql
   KAllen.Index.Index.

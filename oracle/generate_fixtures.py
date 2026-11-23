@@ -88,9 +88,11 @@ ALLEN_EXACT = {
 for converse, relation in CONVERSES.items():
     ALLEN_EXACT[converse] = exchanged(ALLEN_EXACT[relation])
 
-# CQL 2.0.0, Appendix B, "Interval Operators". "Properly includes" is
-# "includes" and "not the same interval"; "overlaps" is a shared point.
-CQL_EXACT = {
+# The KAllen operators on exact intervals, where each is the interval
+# operator of CQL of the same name: CQL 2.0.0, Appendix B, "Interval
+# Operators". "Properly includes" is "includes" and "not the same interval";
+# "overlaps" is a shared point.
+OPERATOR_EXACT = {
     "before": lambda a, b, c, d: b < c,
     "same_or_before": lambda a, b, c, d: b <= c,
     "meets_before": lambda a, b, c, d: is_adjacent(b, c),
@@ -110,7 +112,7 @@ for converse, operator in {
     "included_in": "includes",
     "properly_included_in": "properly_includes",
 }.items():
-    CQL_EXACT[converse] = exchanged(CQL_EXACT[operator])
+    OPERATOR_EXACT[converse] = exchanged(OPERATOR_EXACT[operator])
 
 
 def classification(a, b, c, d):
@@ -390,8 +392,8 @@ def queries_and_results():
                 KLEENE_TEXT[ALLEN[relation](x, y)],
             )
 
-    # The operators of CQL on exact intervals, two pairs for each.
-    cql_pairs = [
+    # The KAllen operators on exact intervals, two pairs for each.
+    operator_pairs = [
         ((1, 2), (3, 5)),
         ((1, 3), (3, 5)),
         ((1, 5), (2, 4)),
@@ -399,12 +401,15 @@ def queries_and_results():
         ((2, 5), (1, 5)),
         ((1, 2), (4, 5)),
     ]
-    for position, operator in enumerate(CQL_EXACT):
-        for (a, b), (c, d) in (cql_pairs[position % 6], cql_pairs[(position + 3) % 6]):
+    for position, operator in enumerate(OPERATOR_EXACT):
+        for (a, b), (c, d) in (
+            operator_pairs[position % 6],
+            operator_pairs[(position + 3) % 6],
+        ):
             ask(
-                f"cql {operator} {interval_text(exact_interval(a, b))}"
+                f"operator {operator} {interval_text(exact_interval(a, b))}"
                 f" {interval_text(exact_interval(c, d))}",
-                bool_text(CQL_EXACT[operator](a, b, c, d)),
+                bool_text(OPERATOR_EXACT[operator](a, b, c, d)),
             )
 
     # The relation between two exact intervals: the pairs above, and six
@@ -697,7 +702,7 @@ def queries_and_results():
         "error: not a comparison: same",
     )
     ask("holds within 1 1 2 2 4 4 5 5", "error: not a relation: within")
-    ask("cql precedes 1 1 2 2 4 4 5 5", "error: not an operator: precedes")
+    ask("operator precedes 1 1 2 2 4 4 5 5", "error: not an operator: precedes")
     ask(
         f"holds before 1 1 2 2 4 4 5 {MAX + 1}",
         f"error: not a chronon: {MAX + 1}",

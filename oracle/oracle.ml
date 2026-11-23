@@ -128,6 +128,11 @@ let operators =
   ]
 ;;
 
+(* The comparisons of two date-times by precision, as CQL states them. *)
+let comparisons =
+  [ "equal", Cql.equal; "less", Cql.less; "less_or_equal", Cql.less_or_equal ]
+;;
+
 let precisions =
   [ "year", Precision.Year
   ; "month", Precision.Month
@@ -231,6 +236,54 @@ let answer words =
      with
      | Some x -> instant_text (PartialDateTime.instant x)
      | None -> "none")
+  | [ "compare"
+    ; c
+    ; p1
+    ; year1
+    ; month1
+    ; day1
+    ; hour1
+    ; minute1
+    ; second1
+    ; microsecond1
+    ; offset1
+    ; p2
+    ; year2
+    ; month2
+    ; day2
+    ; hour2
+    ; minute2
+    ; second2
+    ; microsecond2
+    ; offset2
+    ] ->
+    (* The name is read before the two date-times, so that a name that is
+       none is refused also when a date-time names no civil time. *)
+    let comparison = named "a comparison" comparisons c in
+    (match
+       ( partial_date_time
+           (named "a precision" precisions p1)
+           (number year1)
+           (number month1)
+           (number day1)
+           (number hour1)
+           (number minute1)
+           (number second1)
+           (number microsecond1)
+           (number offset1)
+       , partial_date_time
+           (named "a precision" precisions p2)
+           (number year2)
+           (number month2)
+           (number day2)
+           (number hour2)
+           (number minute2)
+           (number second2)
+           (number microsecond2)
+           (number offset2) )
+     with
+     | Some x, Some y -> kleene_text (comparison x y)
+     | _ -> "none")
   | _ -> refuse "not a question"
 ;;
 

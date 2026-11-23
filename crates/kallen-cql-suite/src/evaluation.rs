@@ -23,7 +23,7 @@
 //! to a range. CQL itself compares the fields of the two values down to
 //! the precision, and so can decide where the instants do not.
 
-use kallen_core::{Bound, Chronon, Instant, Interval, Kleene3, Precision, allen, cql};
+use kallen_core::{Bound, Chronon, Instant, Interval, Kleene3, Precision, allen, operator};
 
 use crate::expression::{Expression, Operand, Operator, Point};
 
@@ -133,30 +133,32 @@ fn operand_interval(o: Operand, q: Option<Precision>) -> Result<Interval, Outcom
     }
 }
 
-/// The function of the core for an operator.
+/// The function of the core that an operator of CQL is evaluated with: the
+/// KAllen operator of the same name. This is where the two are set side by
+/// side, and the cases of the suite say how far their results agree.
 ///
-/// * `operator` -- any of the 17.
+/// * `operator` -- any of the 17 operators of CQL that are read.
 ///
-/// * Returns the function of the same name in [`kallen_core::cql`], and
-///   [`allen::equals`] for `Equal`.
+/// * Returns the function of the same name in [`kallen_core::operator`],
+///   and [`allen::equals`] for `Equal`.
 fn operator_function(operator: Operator) -> fn(Interval, Interval) -> Kleene3 {
     match operator {
-        Operator::Before => cql::before,
-        Operator::After => cql::after,
-        Operator::Meets => cql::meets,
-        Operator::MeetsBefore => cql::meets_before,
-        Operator::MeetsAfter => cql::meets_after,
-        Operator::Overlaps => cql::overlaps,
-        Operator::OverlapsBefore => cql::overlaps_before,
-        Operator::OverlapsAfter => cql::overlaps_after,
-        Operator::Starts => cql::starts,
-        Operator::Ends => cql::ends,
-        Operator::Includes => cql::includes,
-        Operator::IncludedIn => cql::included_in,
-        Operator::ProperlyIncludes => cql::properly_includes,
-        Operator::ProperlyIncludedIn => cql::properly_included_in,
-        Operator::SameOrBefore => cql::same_or_before,
-        Operator::SameOrAfter => cql::same_or_after,
+        Operator::Before => operator::before,
+        Operator::After => operator::after,
+        Operator::Meets => operator::meets,
+        Operator::MeetsBefore => operator::meets_before,
+        Operator::MeetsAfter => operator::meets_after,
+        Operator::Overlaps => operator::overlaps,
+        Operator::OverlapsBefore => operator::overlaps_before,
+        Operator::OverlapsAfter => operator::overlaps_after,
+        Operator::Starts => operator::starts,
+        Operator::Ends => operator::ends,
+        Operator::Includes => operator::includes,
+        Operator::IncludedIn => operator::included_in,
+        Operator::ProperlyIncludes => operator::properly_includes,
+        Operator::ProperlyIncludedIn => operator::properly_included_in,
+        Operator::SameOrBefore => operator::same_or_before,
+        Operator::SameOrAfter => operator::same_or_after,
         Operator::Equal => allen::equals,
     }
 }

@@ -1,33 +1,38 @@
 // SPDX-FileCopyrightText: Junzhe Wang <research@junzhewang.de>
 // SPDX-License-Identifier: MIT
 
-//! The 16 interval operators of CQL as functions of SQL.
+//! The 16 KAllen operators as functions of SQL.
 //!
-//! `cql_before(x, y)` and its fellows take two `kallen_interval`s and
+//! `kallen_before(x, y)` and its fellows take two `kallen_interval`s and
 //! return a `boolean` of SQL that is null for `Unknown`. Each is the
-//! function of the same name in [`kallen_core::cql`]; `cql_function!`
-//! declares them.
+//! function of the same name in [`kallen_core::operator`];
+//! `operator_function!` declares them.
+//!
+//! An operator has the name and the clause of an interval operator of CQL
+//! and compares the ends as chronons, so it is not that operator of CQL:
+//! where CQL decides two boundaries by their precision, the result here
+//! can be null.
 //!
 //! They are functions and nothing more: `@@` and `@~`, and the index behind
 //! those two, ask a relation of Allen, because a `kallen_query` holds one
 //! of the 13.
 
-use kallen_core::{Interval, Kleene3, cql};
+use kallen_core::{Interval, Kleene3, operator};
 use pgrx::pg_sys;
 use pgrx::prelude::*;
 
 use crate::datum::{boolean_datum, function_info};
 use crate::interval::interval_argument;
 
-/// An operator of CQL as the core has it: a function of the interval on
-/// the left and the one on the right that returns one of three values.
+/// A KAllen operator as the core has it: a function of the interval on the
+/// left and the one on the right that returns one of three values.
 type Operator = fn(Interval, Interval) -> Kleene3;
 
-/// Evaluates an operator of CQL for a call.
+/// Evaluates a KAllen operator for a call.
 ///
 /// * `fcinfo` -- the call: two arguments, the interval on the left of the
 ///   operator, then the one on its right.
-/// * `operator` -- the function of [`kallen_core::cql`] asked about.
+/// * `operator` -- the function of [`kallen_core::operator`] asked about.
 ///
 /// * Returns `operator` of the two intervals, as
 ///   [`kallen_core::Kleene3::to_bool`] and [`boolean_datum`] hand it over.
@@ -36,7 +41,7 @@ type Operator = fn(Interval, Interval) -> Kleene3;
 ///
 /// `fcinfo` must be the pointer that PostgreSQL gave to the function being
 /// called, and its first two arguments must be `kallen_interval`s.
-unsafe fn cql_datum(fcinfo: pg_sys::FunctionCallInfo, operator: Operator) -> pg_sys::Datum {
+unsafe fn operator_datum(fcinfo: pg_sys::FunctionCallInfo, operator: Operator) -> pg_sys::Datum {
     // SAFETY: `interval_argument`, called twice, needs the pointer of the
     // call and an argument that is a `kallen_interval`; the caller of this
     // function guarantees both, as the section on safety above asks. A
@@ -47,14 +52,15 @@ unsafe fn cql_datum(fcinfo: pg_sys::FunctionCallInfo, operator: Operator) -> pg_
     unsafe { boolean_datum(fcinfo, operator(x, y).to_bool()) }
 }
 
-/// Declares the function of SQL for one operator of CQL, with the record
+/// Declares the function of SQL for one KAllen operator, with the record
 /// that PostgreSQL looks up for it.
 ///
-/// * `$name` -- the function: `cql_` and the name of the operator in the
-///   core.
+/// * `$name` -- the function: `kallen_` and the name of the operator in
+///   the core.
 /// * `$info` -- `pg_finfo_` and `$name`.
-/// * `$operator` -- the function of [`kallen_core::cql`] that is evaluated.
-macro_rules! cql_function {
+/// * `$operator` -- the function of [`kallen_core::operator`] that is
+///   evaluated.
+macro_rules! operator_function {
     ($name:ident, $info:ident, $operator:expr) => {
         function_info!($info);
 
@@ -72,132 +78,148 @@ macro_rules! cql_function {
         #[unsafe(no_mangle)]
         #[pg_guard]
         pub unsafe extern "C-unwind" fn $name(fcinfo: pg_sys::FunctionCallInfo) -> pg_sys::Datum {
-            // SAFETY: `cql_datum` needs the pointer of the call and two
-            // first arguments that are `kallen_interval`s.
+            // SAFETY: `operator_datum` needs the pointer of the call and
+            // two first arguments that are `kallen_interval`s.
             // - The pointer: `fcinfo` is the one that PostgreSQL gave to
             //   this function.
             // - The arguments: the declaration in SQL below gives the
             //   function exactly two arguments of that type, and
             //   PostgreSQL passes what the declaration says.
-            unsafe { cql_datum(fcinfo, $operator) }
+            unsafe { operator_datum(fcinfo, $operator) }
         }
     };
 }
 
-cql_function!(cql_before, pg_finfo_cql_before, cql::before);
-cql_function!(
-    cql_same_or_before,
-    pg_finfo_cql_same_or_before,
-    cql::same_or_before
+operator_function!(kallen_before, pg_finfo_kallen_before, operator::before);
+operator_function!(
+    kallen_same_or_before,
+    pg_finfo_kallen_same_or_before,
+    operator::same_or_before
 );
-cql_function!(
-    cql_meets_before,
-    pg_finfo_cql_meets_before,
-    cql::meets_before
+operator_function!(
+    kallen_meets_before,
+    pg_finfo_kallen_meets_before,
+    operator::meets_before
 );
-cql_function!(cql_meets, pg_finfo_cql_meets, cql::meets);
-cql_function!(cql_overlaps, pg_finfo_cql_overlaps, cql::overlaps);
-cql_function!(
-    cql_overlaps_before,
-    pg_finfo_cql_overlaps_before,
-    cql::overlaps_before
+operator_function!(kallen_meets, pg_finfo_kallen_meets, operator::meets);
+operator_function!(
+    kallen_overlaps,
+    pg_finfo_kallen_overlaps,
+    operator::overlaps
 );
-cql_function!(
-    cql_overlaps_after,
-    pg_finfo_cql_overlaps_after,
-    cql::overlaps_after
+operator_function!(
+    kallen_overlaps_before,
+    pg_finfo_kallen_overlaps_before,
+    operator::overlaps_before
 );
-cql_function!(cql_starts, pg_finfo_cql_starts, cql::starts);
-cql_function!(cql_ends, pg_finfo_cql_ends, cql::ends);
-cql_function!(cql_includes, pg_finfo_cql_includes, cql::includes);
-cql_function!(
-    cql_properly_includes,
-    pg_finfo_cql_properly_includes,
-    cql::properly_includes
+operator_function!(
+    kallen_overlaps_after,
+    pg_finfo_kallen_overlaps_after,
+    operator::overlaps_after
 );
-cql_function!(cql_after, pg_finfo_cql_after, cql::after);
-cql_function!(
-    cql_same_or_after,
-    pg_finfo_cql_same_or_after,
-    cql::same_or_after
+operator_function!(kallen_starts, pg_finfo_kallen_starts, operator::starts);
+operator_function!(kallen_ends, pg_finfo_kallen_ends, operator::ends);
+operator_function!(
+    kallen_includes,
+    pg_finfo_kallen_includes,
+    operator::includes
 );
-cql_function!(cql_meets_after, pg_finfo_cql_meets_after, cql::meets_after);
-cql_function!(cql_included_in, pg_finfo_cql_included_in, cql::included_in);
-cql_function!(
-    cql_properly_included_in,
-    pg_finfo_cql_properly_included_in,
-    cql::properly_included_in
+operator_function!(
+    kallen_properly_includes,
+    pg_finfo_kallen_properly_includes,
+    operator::properly_includes
+);
+operator_function!(kallen_after, pg_finfo_kallen_after, operator::after);
+operator_function!(
+    kallen_same_or_after,
+    pg_finfo_kallen_same_or_after,
+    operator::same_or_after
+);
+operator_function!(
+    kallen_meets_after,
+    pg_finfo_kallen_meets_after,
+    operator::meets_after
+);
+operator_function!(
+    kallen_included_in,
+    pg_finfo_kallen_included_in,
+    operator::included_in
+);
+operator_function!(
+    kallen_properly_included_in,
+    pg_finfo_kallen_properly_included_in,
+    operator::properly_included_in
 );
 
 // STRICT makes a null interval give a null result without a call, which is
 // the right result: of an interval that is not known nothing is known.
 pgrx::extension_sql!(
     r#"
-CREATE FUNCTION cql_before(kallen_interval, kallen_interval) RETURNS boolean
-    AS 'MODULE_PATHNAME', 'cql_before'
+CREATE FUNCTION kallen_before(kallen_interval, kallen_interval) RETURNS boolean
+    AS 'MODULE_PATHNAME', 'kallen_before'
     LANGUAGE C IMMUTABLE STRICT PARALLEL SAFE;
 
-CREATE FUNCTION cql_same_or_before(kallen_interval, kallen_interval) RETURNS boolean
-    AS 'MODULE_PATHNAME', 'cql_same_or_before'
+CREATE FUNCTION kallen_same_or_before(kallen_interval, kallen_interval) RETURNS boolean
+    AS 'MODULE_PATHNAME', 'kallen_same_or_before'
     LANGUAGE C IMMUTABLE STRICT PARALLEL SAFE;
 
-CREATE FUNCTION cql_meets_before(kallen_interval, kallen_interval) RETURNS boolean
-    AS 'MODULE_PATHNAME', 'cql_meets_before'
+CREATE FUNCTION kallen_meets_before(kallen_interval, kallen_interval) RETURNS boolean
+    AS 'MODULE_PATHNAME', 'kallen_meets_before'
     LANGUAGE C IMMUTABLE STRICT PARALLEL SAFE;
 
-CREATE FUNCTION cql_meets(kallen_interval, kallen_interval) RETURNS boolean
-    AS 'MODULE_PATHNAME', 'cql_meets'
+CREATE FUNCTION kallen_meets(kallen_interval, kallen_interval) RETURNS boolean
+    AS 'MODULE_PATHNAME', 'kallen_meets'
     LANGUAGE C IMMUTABLE STRICT PARALLEL SAFE;
 
-CREATE FUNCTION cql_overlaps(kallen_interval, kallen_interval) RETURNS boolean
-    AS 'MODULE_PATHNAME', 'cql_overlaps'
+CREATE FUNCTION kallen_overlaps(kallen_interval, kallen_interval) RETURNS boolean
+    AS 'MODULE_PATHNAME', 'kallen_overlaps'
     LANGUAGE C IMMUTABLE STRICT PARALLEL SAFE;
 
-CREATE FUNCTION cql_overlaps_before(kallen_interval, kallen_interval) RETURNS boolean
-    AS 'MODULE_PATHNAME', 'cql_overlaps_before'
+CREATE FUNCTION kallen_overlaps_before(kallen_interval, kallen_interval) RETURNS boolean
+    AS 'MODULE_PATHNAME', 'kallen_overlaps_before'
     LANGUAGE C IMMUTABLE STRICT PARALLEL SAFE;
 
-CREATE FUNCTION cql_overlaps_after(kallen_interval, kallen_interval) RETURNS boolean
-    AS 'MODULE_PATHNAME', 'cql_overlaps_after'
+CREATE FUNCTION kallen_overlaps_after(kallen_interval, kallen_interval) RETURNS boolean
+    AS 'MODULE_PATHNAME', 'kallen_overlaps_after'
     LANGUAGE C IMMUTABLE STRICT PARALLEL SAFE;
 
-CREATE FUNCTION cql_starts(kallen_interval, kallen_interval) RETURNS boolean
-    AS 'MODULE_PATHNAME', 'cql_starts'
+CREATE FUNCTION kallen_starts(kallen_interval, kallen_interval) RETURNS boolean
+    AS 'MODULE_PATHNAME', 'kallen_starts'
     LANGUAGE C IMMUTABLE STRICT PARALLEL SAFE;
 
-CREATE FUNCTION cql_ends(kallen_interval, kallen_interval) RETURNS boolean
-    AS 'MODULE_PATHNAME', 'cql_ends'
+CREATE FUNCTION kallen_ends(kallen_interval, kallen_interval) RETURNS boolean
+    AS 'MODULE_PATHNAME', 'kallen_ends'
     LANGUAGE C IMMUTABLE STRICT PARALLEL SAFE;
 
-CREATE FUNCTION cql_includes(kallen_interval, kallen_interval) RETURNS boolean
-    AS 'MODULE_PATHNAME', 'cql_includes'
+CREATE FUNCTION kallen_includes(kallen_interval, kallen_interval) RETURNS boolean
+    AS 'MODULE_PATHNAME', 'kallen_includes'
     LANGUAGE C IMMUTABLE STRICT PARALLEL SAFE;
 
-CREATE FUNCTION cql_properly_includes(kallen_interval, kallen_interval) RETURNS boolean
-    AS 'MODULE_PATHNAME', 'cql_properly_includes'
+CREATE FUNCTION kallen_properly_includes(kallen_interval, kallen_interval) RETURNS boolean
+    AS 'MODULE_PATHNAME', 'kallen_properly_includes'
     LANGUAGE C IMMUTABLE STRICT PARALLEL SAFE;
 
-CREATE FUNCTION cql_after(kallen_interval, kallen_interval) RETURNS boolean
-    AS 'MODULE_PATHNAME', 'cql_after'
+CREATE FUNCTION kallen_after(kallen_interval, kallen_interval) RETURNS boolean
+    AS 'MODULE_PATHNAME', 'kallen_after'
     LANGUAGE C IMMUTABLE STRICT PARALLEL SAFE;
 
-CREATE FUNCTION cql_same_or_after(kallen_interval, kallen_interval) RETURNS boolean
-    AS 'MODULE_PATHNAME', 'cql_same_or_after'
+CREATE FUNCTION kallen_same_or_after(kallen_interval, kallen_interval) RETURNS boolean
+    AS 'MODULE_PATHNAME', 'kallen_same_or_after'
     LANGUAGE C IMMUTABLE STRICT PARALLEL SAFE;
 
-CREATE FUNCTION cql_meets_after(kallen_interval, kallen_interval) RETURNS boolean
-    AS 'MODULE_PATHNAME', 'cql_meets_after'
+CREATE FUNCTION kallen_meets_after(kallen_interval, kallen_interval) RETURNS boolean
+    AS 'MODULE_PATHNAME', 'kallen_meets_after'
     LANGUAGE C IMMUTABLE STRICT PARALLEL SAFE;
 
-CREATE FUNCTION cql_included_in(kallen_interval, kallen_interval) RETURNS boolean
-    AS 'MODULE_PATHNAME', 'cql_included_in'
+CREATE FUNCTION kallen_included_in(kallen_interval, kallen_interval) RETURNS boolean
+    AS 'MODULE_PATHNAME', 'kallen_included_in'
     LANGUAGE C IMMUTABLE STRICT PARALLEL SAFE;
 
-CREATE FUNCTION cql_properly_included_in(kallen_interval, kallen_interval) RETURNS boolean
-    AS 'MODULE_PATHNAME', 'cql_properly_included_in'
+CREATE FUNCTION kallen_properly_included_in(kallen_interval, kallen_interval) RETURNS boolean
+    AS 'MODULE_PATHNAME', 'kallen_properly_included_in'
     LANGUAGE C IMMUTABLE STRICT PARALLEL SAFE;
 "#,
-    name = "cql_operators",
+    name = "kallen_operators",
     requires = ["kallen_interval"],
 );
 
@@ -205,21 +227,21 @@ CREATE FUNCTION cql_properly_included_in(kallen_interval, kallen_interval) RETUR
 #[cfg(any(test, feature = "pg_test"))]
 #[pg_schema]
 mod tests {
-    use kallen_core::{Kleene3, cql, literal};
+    use kallen_core::{Kleene3, literal, operator};
     use pgrx::prelude::*;
 
     use super::Operator;
     use crate::allen::tests::{EXPECTED, INPUT, fill_near};
 
-    /// The statement that asks one operator of CQL about two literals.
+    /// The statement that asks one KAllen operator about two literals.
     ///
     /// * `$name` -- the name of the operator in the core, as a string
     ///   literal. The text of the statement is fixed when the crate is
     ///   compiled; the two intervals are its parameters.
-    macro_rules! cql_select {
+    macro_rules! operator_select {
         ($name:literal) => {
             concat!(
-                "SELECT cql_",
+                "SELECT kallen_",
                 $name,
                 "($1::kallen_interval, $2::kallen_interval)"
             )
@@ -229,74 +251,84 @@ mod tests {
     /// The 16 operators: the name in the fixtures of the oracle, the
     /// function of the core, and the statement that asks the function of
     /// SQL.
-    const CQL_OPERATORS: [(&str, Operator, &str); 16] = [
-        ("before", cql::before, cql_select!("before")),
+    const OPERATORS: [(&str, Operator, &str); 16] = [
+        ("before", operator::before, operator_select!("before")),
         (
             "same_or_before",
-            cql::same_or_before,
-            cql_select!("same_or_before"),
+            operator::same_or_before,
+            operator_select!("same_or_before"),
         ),
         (
             "meets_before",
-            cql::meets_before,
-            cql_select!("meets_before"),
+            operator::meets_before,
+            operator_select!("meets_before"),
         ),
-        ("meets", cql::meets, cql_select!("meets")),
-        ("overlaps", cql::overlaps, cql_select!("overlaps")),
+        ("meets", operator::meets, operator_select!("meets")),
+        ("overlaps", operator::overlaps, operator_select!("overlaps")),
         (
             "overlaps_before",
-            cql::overlaps_before,
-            cql_select!("overlaps_before"),
+            operator::overlaps_before,
+            operator_select!("overlaps_before"),
         ),
         (
             "overlaps_after",
-            cql::overlaps_after,
-            cql_select!("overlaps_after"),
+            operator::overlaps_after,
+            operator_select!("overlaps_after"),
         ),
-        ("starts", cql::starts, cql_select!("starts")),
-        ("ends", cql::ends, cql_select!("ends")),
-        ("includes", cql::includes, cql_select!("includes")),
+        ("starts", operator::starts, operator_select!("starts")),
+        ("ends", operator::ends, operator_select!("ends")),
+        ("includes", operator::includes, operator_select!("includes")),
         (
             "properly_includes",
-            cql::properly_includes,
-            cql_select!("properly_includes"),
+            operator::properly_includes,
+            operator_select!("properly_includes"),
         ),
-        ("after", cql::after, cql_select!("after")),
+        ("after", operator::after, operator_select!("after")),
         (
             "same_or_after",
-            cql::same_or_after,
-            cql_select!("same_or_after"),
+            operator::same_or_after,
+            operator_select!("same_or_after"),
         ),
-        ("meets_after", cql::meets_after, cql_select!("meets_after")),
-        ("included_in", cql::included_in, cql_select!("included_in")),
+        (
+            "meets_after",
+            operator::meets_after,
+            operator_select!("meets_after"),
+        ),
+        (
+            "included_in",
+            operator::included_in,
+            operator_select!("included_in"),
+        ),
         (
             "properly_included_in",
-            cql::properly_included_in,
-            cql_select!("properly_included_in"),
+            operator::properly_included_in,
+            operator_select!("properly_included_in"),
         ),
     ];
 
     /// Every pair of rows of the table `near`, with the 16 results in the
-    /// order of [`CQL_OPERATORS`].
+    /// order of [`OPERATORS`].
     const NEAR_SELECT: &str = "
         SELECT a.x::text, b.x::text,
-               cql_before(a.x, b.x), cql_same_or_before(a.x, b.x), cql_meets_before(a.x, b.x),
-               cql_meets(a.x, b.x), cql_overlaps(a.x, b.x), cql_overlaps_before(a.x, b.x),
-               cql_overlaps_after(a.x, b.x), cql_starts(a.x, b.x), cql_ends(a.x, b.x),
-               cql_includes(a.x, b.x), cql_properly_includes(a.x, b.x), cql_after(a.x, b.x),
-               cql_same_or_after(a.x, b.x), cql_meets_after(a.x, b.x),
-               cql_included_in(a.x, b.x), cql_properly_included_in(a.x, b.x)
+               kallen_before(a.x, b.x), kallen_same_or_before(a.x, b.x),
+               kallen_meets_before(a.x, b.x), kallen_meets(a.x, b.x),
+               kallen_overlaps(a.x, b.x), kallen_overlaps_before(a.x, b.x),
+               kallen_overlaps_after(a.x, b.x), kallen_starts(a.x, b.x),
+               kallen_ends(a.x, b.x), kallen_includes(a.x, b.x),
+               kallen_properly_includes(a.x, b.x), kallen_after(a.x, b.x),
+               kallen_same_or_after(a.x, b.x), kallen_meets_after(a.x, b.x),
+               kallen_included_in(a.x, b.x), kallen_properly_included_in(a.x, b.x)
         FROM near a, near b";
 
     /// The functions of SQL give the results that the fixtures of the
     /// oracle expect, which were worked out apart from the oracle and from
     /// the core.
     #[pg_test]
-    fn the_operators_of_cql_return_the_results_of_the_fixtures() {
+    fn the_kallen_operators_return_the_results_of_the_fixtures() {
         let mut asked = 0;
         for (line, expected) in INPUT.lines().zip(EXPECTED.lines()) {
             let words: Vec<&str> = line.split_whitespace().collect();
-            let ["cql", name, a1, a2, a3, a4, b1, b2, b3, b4] = words.as_slice() else {
+            let ["operator", name, a1, a2, a3, a4, b1, b2, b3, b4] = words.as_slice() else {
                 continue;
             };
             // A line that the oracle refuses names no operator or no
@@ -307,7 +339,7 @@ mod tests {
                 "unknown" => Kleene3::Unknown,
                 _ => continue,
             };
-            let (_, _, select) = CQL_OPERATORS
+            let (_, _, select) = OPERATORS
                 .iter()
                 .find(|(operator, _, _)| operator == name)
                 .expect("an operator");
@@ -324,7 +356,7 @@ mod tests {
     /// On every pair of valid intervals whose chronons are 1, 2 or 3, the
     /// functions of SQL return what the core returns.
     #[pg_test]
-    fn the_operators_of_cql_agree_with_the_core_on_near_intervals() {
+    fn the_kallen_operators_agree_with_the_core_on_near_intervals() {
         let count = fill_near();
         let mut pairs = 0_usize;
         Spi::connect(|client| {
@@ -336,7 +368,7 @@ mod tests {
                 let y = row.get::<String>(2).expect("a column").expect("a text");
                 let left = literal::read_interval(&x).expect("a literal");
                 let right = literal::read_interval(&y).expect("a literal");
-                for (place, (name, operator, _)) in CQL_OPERATORS.iter().enumerate() {
+                for (place, (name, operator, _)) in OPERATORS.iter().enumerate() {
                     let result = row.get::<bool>(place + 3).expect("a column");
                     let expected = operator(left, right).to_bool();
                     assert_eq!(result, expected, "{name} {x} {y}");
@@ -349,14 +381,14 @@ mod tests {
 
     /// An operator with an interval that is null returns null.
     #[pg_test]
-    fn an_operator_of_cql_with_a_null_interval_returns_null() {
+    fn a_kallen_operator_with_a_null_interval_returns_null() {
         let result = Spi::get_one_with_args::<bool>(
-            "SELECT cql_before(NULL, $1::kallen_interval)",
+            "SELECT kallen_before(NULL, $1::kallen_interval)",
             &["[1, 2]".into()],
         );
         assert_eq!(result, Ok(Kleene3::Unknown.to_bool()));
         let result = Spi::get_one_with_args::<bool>(
-            "SELECT cql_includes($1::kallen_interval, NULL)",
+            "SELECT kallen_includes($1::kallen_interval, NULL)",
             &["[1, 2]".into()],
         );
         assert_eq!(result, Ok(Kleene3::Unknown.to_bool()));

@@ -25,7 +25,12 @@ DROP TABLE IF EXISTS synthea_procedures;
 
 -- The functions and the types are those of the library that is installed
 -- now, not those of an earlier one that the database may still describe.
-DROP EXTENSION IF EXISTS pg_kallen;
+--
+-- `CASCADE`, because a table that this script did not make can have a
+-- column of one of the types, and the extension is not dropped while such a
+-- column is there: the table of queries that benchmarks/measure_index.sql
+-- makes has one. Such a table loses that column and stays.
+DROP EXTENSION IF EXISTS pg_kallen CASCADE;
 CREATE EXTENSION pg_kallen;
 
 -- The columns are those of the first line of each file, in its order and
@@ -102,9 +107,16 @@ CREATE TABLE synthea_procedures (
 -- date-time to the second for an encounter, a medication and a procedure, a
 -- date for a condition. `stop_text` is null for what has not ended.
 -- `start_time` and `stop_time` are the same two read as points of time, the
--- first second or the first day of what is written. `period` reads them as
--- they are written: each end is the whole second or the whole day, and an
--- end that is not there is `infinity`.
+-- first second or the first day of what is written. `period` reads a
+-- date-time as that exact time and a date as the whole day, and an end that
+-- is not there is `infinity`.
+--
+-- The second is the finest unit that Synthea writes, so a date-time of its
+-- files says all that the source can say. Read as it is written it would be
+-- a second of unknown position, and two records of the same second would
+-- not be known to start together. It is therefore read with a fraction of
+-- six zeros, which names one microsecond. A date has no `Z` and is left as
+-- it is.
 CREATE TABLE event (
     id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
     patient uuid NOT NULL,
@@ -129,7 +141,11 @@ SELECT
     line.start_text::timestamptz,
     line.stop_text::timestamptz,
     (
-        '[@' || line.start_text || ', ' || coalesce('@' || line.stop_text, 'infinity') || ']'
+        '[@'
+        || replace(line.start_text, 'Z', '.000000Z')
+        || ', '
+        || coalesce('@' || replace(line.stop_text, 'Z', '.000000Z'), 'infinity')
+        || ']'
     )::kallen_interval
 FROM (
     SELECT patient, 'encounter' AS kind, code, start AS start_text, nullif(stop, '') AS stop_text

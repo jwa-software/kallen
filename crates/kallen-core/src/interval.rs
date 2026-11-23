@@ -52,9 +52,10 @@ impl Interval {
 
     /// Whether the interval stands for at least one pair of chronons.
     ///
-    /// * Returns `true` when both ends are valid and the lower end is not
-    ///   certainly after the upper end. It may be after it for some of
-    ///   their chronons: those pairs are not part of the interval.
+    /// * Returns `true` when both ends are valid and the earliest chronon of
+    ///   the lower end is not after the latest of the upper end. The lower
+    ///   end may be after the upper end for some of their chronons: those
+    ///   pairs are not part of the interval.
     pub fn is_valid(self) -> bool {
         match self.lower_end.le(self.upper_end) {
             Kleene3::True | Kleene3::Unknown => {

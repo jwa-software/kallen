@@ -59,29 +59,29 @@ Definition union := fun (k1 : Key) (k2 : Key) .
 Definition Covers := fun (k : Key) (x : Interval) .
   hull k [= x /\ x [= kernel k.
 
-(* What a search asks of an interval: that the relation certainly holds, so
- * the interval must match, or that it possibly holds, so the interval may
- * match.
+(* What a search asks of an interval: [MustMatch], that the relation is
+ * [Kleene3.true], so the interval must match, or [MayMatch], that it is not
+ * [Kleene3.false], so the interval may match.
  *)
 Inductive Mode : Type :=
   | MustMatch : Mode
   | MayMatch  : Mode.
 
-(* [Kleene3 -> Bool] *)
-Definition is_certain := fun (v : Kleene3) .
-  match v with
-  | Kleene3.true    => true
-  | Kleene3.unknown => false
-  | Kleene3.false   => false
-  end.
+(* Whether [x] matches in the mode [MustMatch]: the relation [r] is
+ * [Kleene3.true] from [x] to [q].
+ *)
+(* [Allen.Relation -> Interval -> Interval -> Bool] *)
+Definition must_match :=
+  fun (r : Allen.Relation) (x : Interval) (q : Interval) .
+  Kleene3.is_true (Allen.holds r x q).
 
-(* [Kleene3 -> Bool] *)
-Definition is_possible := fun (v : Kleene3) .
-  match v with
-  | Kleene3.true    => true
-  | Kleene3.unknown => true
-  | Kleene3.false   => false
-  end.
+(* Whether [x] matches in the mode [MayMatch]: the relation [r] is not
+ * [Kleene3.false] from [x] to [q].
+ *)
+(* [Allen.Relation -> Interval -> Interval -> Bool] *)
+Definition may_match :=
+  fun (r : Allen.Relation) (x : Interval) (q : Interval) .
+  Kleene3.is_not_false (Allen.holds r x q).
 
 (* Whether [x] is an answer to the search for the intervals in relation [r]
  * to [q].
@@ -90,8 +90,8 @@ Definition is_possible := fun (v : Kleene3) .
 Definition is_match :=
   fun (m : Mode) (r : Allen.Relation) (x : Interval) (q : Interval) .
   match m with
-  | MustMatch => is_certain (Allen.holds r x q)
-  | MayMatch  => is_possible (Allen.holds r x q)
+  | MustMatch => must_match r x q
+  | MayMatch  => may_match r x q
   end.
 
 (* Whether the subtree under [k] is searched. In both modes it is left out
@@ -102,10 +102,8 @@ Definition is_match :=
 Definition is_consistent :=
   fun (m : Mode) (r : Allen.Relation) (k : Key) (q : Interval) .
   match m with
-  | MustMatch =>
-      (is_possible (Allen.holds r (hull k) q)
-       && is_certain (Allen.holds r (kernel k) q))%bool
-  | MayMatch  => is_possible (Allen.holds r (hull k) q)
+  | MustMatch => (may_match r (hull k) q && must_match r (kernel k) q)%bool
+  | MayMatch  => may_match r (hull k) q
   end.
 
 Module covering. (* covering *)
@@ -191,21 +189,9 @@ Proof.
     leibniz &e1, &e2 in |- *.
     ipso (Identity.reflexivity _).
   }
-  lemma weakening
-    : forall (v : Kleene3) . is_certain v = true -> is_possible v = true.
-  {
-    intro v.
-    match &v with | | | end.
-    - intro h.
-      ipso (Identity.reflexivity _).
-    - intro h.
-      ipso (Identity.reflexivity _).
-    - intro h.
-      ipso &h.
-  }
   lemma hull_rule
-    : is_possible (Allen.holds r x q) = true ->
-      is_possible (Allen.holds r (hull k) q) = true.
+    : Kleene3.is_not_false (Allen.holds r x q) = true ->
+      Kleene3.is_not_false (Allen.holds r (hull k) q) = true.
   {
     match (Allen.holds &r (hull &k) &q) with | | | end |- e.
     - intro h.
@@ -225,8 +211,8 @@ Proof.
       ipso &h.
   }
   lemma kernel_rule
-    : is_certain (Allen.holds r x q) = true ->
-      is_certain (Allen.holds r (kernel k) q) = true.
+    : Kleene3.is_true (Allen.holds r x q) = true ->
+      Kleene3.is_true (Allen.holds r (kernel k) q) = true.
   {
     match (Allen.holds &r &x &q) with | | | end |- e.
     - intro h.
@@ -256,7 +242,7 @@ Proof.
     ipso
       (&conjunction
         _ _
-        (&hull_rule (&weakening _ &h))
+        (&hull_rule (Kleene3.test.weakening _ &h))
         (&kernel_rule &h)).
   - intro h.
     ipso (&hull_rule &h).
@@ -271,14 +257,8 @@ Theorem exactness
       is_consistent m r (leaf x) q = is_match m r x q.
 Proof.
   intros m r x q.
-  lemma absorption
-    : forall (v : Kleene3) . (is_possible v && is_certain v)%bool = is_certain v.
-  {
-    intro v.
-    match &v with | | | end; ipso (Identity.reflexivity _).
-  }
   match &m with | | end.
-  - ipso (&absorption (Allen.holds &r &x &q)).
+  - ipso (Kleene3.test.absorption (Allen.holds &r &x &q)).
   - ipso (Identity.reflexivity _).
 Qed.
 

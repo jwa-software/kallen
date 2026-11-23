@@ -53,9 +53,9 @@ Definition upper_end := fun (i : Interval) .
 Definition determinate := fun (c1 : Chronon) (c2 : Chronon) .
   Interval.introduction (Instant.determinate c1) (Instant.determinate c2).
 
-(* Both ends are valid, and the lower end is not certainly after the upper end.
- * It may be after it for some of their chronons: those pairs are not part of
- * the interval.
+(* Both ends are valid, and the earliest chronon of the lower end is not after
+ * the latest of the upper end. The lower end may be after the upper end for
+ * some of their chronons: those pairs are not part of the interval.
  *)
 (* [Interval -> Bool] *)
 Definition is_valid := fun (i : Interval) .
@@ -67,7 +67,7 @@ Definition is_valid := fun (i : Interval) .
 
 (* A pair of chronons that the interval stands for. *)
 (* [Interval -> Chronon -> Chronon -> Prop] *)
-Definition World := fun (i : Interval) (c1 : Chronon) (c2 : Chronon) .
+Definition Completion := fun (i : Interval) (c1 : Chronon) (c2 : Chronon) .
   (Instant.Completion (lower_end i) c1 /\ Instant.Completion (upper_end i) c2) /\ c1 <= c2.
 
 (* [i1] is known at least as well as [i2]: each end refines the same end of
@@ -251,23 +251,23 @@ End right. (* intersection.right *)
 
 End intersection. (* intersection *)
 
-Module world. (* world *)
+Module completion. (* completion *)
 
 (* A world, taken as an interval with determinate ends, refines the interval:
  * a completion of an end is a determinate instant inside that end.
  *)
-(* world.refinement *)
+(* completion.refinement *)
 Theorem refinement
   : forall (i : Interval) (c1 : Chronon) (c2 : Chronon) .
-      World i c1 c2 -> i [= determinate c1 c2.
+      Completion i c1 c2 -> i [= determinate c1 c2.
 Proof.
   intros i c1 c2 w.
-  simpl World in &w.
+  simpl Completion in &w.
   match &w with | ends _ end.
   ipso &ends.
 Qed.
 
-End world. (* world *)
+End completion. (* completion *)
 
 Module validity. (* validity *)
 
@@ -306,7 +306,7 @@ Theorem specification
       Instant.is_valid (lower_end i) = true ->
       Instant.is_valid (upper_end i) = true ->
       (is_valid i = true
-        <-> forsome (c1 : Chronon) . forsome (c2 : Chronon) . World i c1 c2).
+        <-> forsome (c1 : Chronon) . forsome (c2 : Chronon) . Completion i c1 c2).
 Proof.
   intros i v1 v2.
   let proof w1 :=
@@ -327,7 +327,7 @@ Proof.
     + intro h.
       exists (Instant.latest (lower_end &i)).
       exists (Instant.earliest (upper_end &i)).
-      simpl World, Instant.Completion in |- *.
+      simpl Completion, Instant.Completion in |- *.
       ipso
         (conjoin
           (conjoin
@@ -364,7 +364,7 @@ Proof.
             leibniz &inverted in &c.
             ex &c quodlibet.
       }
-      simpl World, Instant.Completion in |- *.
+      simpl Completion, Instant.Completion in |- *.
       ipso
         (conjoin
           (conjoin
@@ -375,9 +375,9 @@ Proof.
       ex &h quodlibet.
   - intro worlds.
     match &worlds with | c1 rest end.
-    match &rest with | c2 world end.
-    simpl World in &world.
-    match &world with | ends ordered end.
+    match &rest with | c2 completion end.
+    simpl Completion in &completion.
+    match &completion with | ends ordered end.
     match &ends with | k1 k2 end.
     match (Instant.le (lower_end &i) (upper_end &i)) with | | | end |- c.
     + leibniz &v1, &v2 in |- *.

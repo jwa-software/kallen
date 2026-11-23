@@ -140,21 +140,21 @@ Module before. (* before *)
 
 Module truth. (* before.truth *)
 
-(* Soundness of [Kleene3.true]. If [x] is certainly before [y], then in every
- * world of [x] and every world of [y] the end of [x] precedes the start of
- * [y].
+(* Soundness of [Kleene3.true]. If [before x y] is [Kleene3.true], then in
+ * every world of [x] and every world of [y] the end of [x] precedes the
+ * start of [y].
  *)
 (* before.truth.soundness *)
 Theorem soundness
   : forall (x : Interval) (y : Interval)
-           (a : Chronon) (b : Chronon) (c : Chronon) (d : Chronon) .
+      (a : Chronon) (b : Chronon) (c : Chronon) (d : Chronon) .
       before x y = Kleene3.true ->
-      Interval.World x a b ->
-      Interval.World y c d ->
+      Interval.Completion x a b ->
+      Interval.Completion y c d ->
       b < c.
 Proof.
   intros x y a b c d t w1 w2.
-  simpl Interval.World in &w1, &w2.
+  simpl Interval.Completion in &w1, &w2.
   match &w1 with | ends1 _ end.
   match &ends1 with | _ upper1 end.
   match &w2 with | ends2 _ end.
@@ -163,9 +163,9 @@ Proof.
   ipso (Instant.lt.truth.soundness _ _ _ _ &t &upper1 &lower2).
 Qed.
 
-(* Monotonicity of [Kleene3.true] under refinement. If [x] is certainly
- * before [y], it remains so when each interval is replaced by a refinement
- * of it. No validity is assumed.
+(* Monotonicity of [Kleene3.true] under refinement. If [before x y] is
+ * [Kleene3.true], it remains so when each interval is replaced by a
+ * refinement of it. No validity is assumed.
  *)
 (* before.truth.narrowing *)
 Theorem narrowing
@@ -187,7 +187,7 @@ End truth. (* before.truth *)
 
 Module falsity. (* before.falsity *)
 
-(* Soundness of [Kleene3.false]. If [x] is certainly not before [y], then the
+(* Soundness of [Kleene3.false]. If [before x y] is [Kleene3.false], then the
  * condition fails in every world of [x] and every world of [y].
  *)
 (* before.falsity.soundness *)
@@ -195,12 +195,12 @@ Theorem soundness
   : forall (x : Interval) (y : Interval)
            (a : Chronon) (b : Chronon) (c : Chronon) (d : Chronon) .
       before x y = Kleene3.false ->
-      Interval.World x a b ->
-      Interval.World y c d ->
+      Interval.Completion x a b ->
+      Interval.Completion y c d ->
       ~ (b < c).
 Proof.
   intros x y a b c d f w1 w2.
-  simpl Interval.World in &w1, &w2.
+  simpl Interval.Completion in &w1, &w2.
   match &w1 with | ends1 _ end.
   match &ends1 with | _ upper1 end.
   match &w2 with | ends2 _ end.
@@ -209,8 +209,8 @@ Proof.
   ipso (Instant.lt.falsity.soundness _ _ _ _ &f &upper1 &lower2).
 Qed.
 
-(* Monotonicity of [Kleene3.false] under refinement. If [x] is certainly not
- * before [y], it remains so when each interval is replaced by a valid
+(* Monotonicity of [Kleene3.false] under refinement. If [before x y] is
+ * [Kleene3.false], it remains so when each interval is replaced by a valid
  * refinement of it.
  *)
 (* before.falsity.narrowing *)
@@ -257,21 +257,21 @@ Module same_or_before. (* same_or_before *)
 
 Module truth. (* same_or_before.truth *)
 
-(* Soundness of [Kleene3.true]. If [x] is certainly the same as or before
- * [y], then in every world of [x] and every world of [y] the end of [x] does
- * not exceed the start of [y].
+(* Soundness of [Kleene3.true]. If [same_or_before x y] is [Kleene3.true],
+ * then in every world of [x] and every world of [y] the end of [x] does not
+ * exceed the start of [y].
  *)
 (* same_or_before.truth.soundness *)
 Theorem soundness
   : forall (x : Interval) (y : Interval)
            (a : Chronon) (b : Chronon) (c : Chronon) (d : Chronon) .
       same_or_before x y = Kleene3.true ->
-      Interval.World x a b ->
-      Interval.World y c d ->
+      Interval.Completion x a b ->
+      Interval.Completion y c d ->
       b <= c.
 Proof.
   intros x y a b c d t w1 w2.
-  simpl Interval.World in &w1, &w2.
+  simpl Interval.Completion in &w1, &w2.
   match &w1 with | ends1 _ end.
   match &ends1 with | _ upper1 end.
   match &w2 with | ends2 _ end.
@@ -280,8 +280,8 @@ Proof.
   ipso (Instant.le.truth.soundness _ _ _ _ &t &upper1 &lower2).
 Qed.
 
-(* Monotonicity of [Kleene3.true] under refinement. If [x] is certainly the
- * same as or before [y], it remains so when each interval is replaced by a
+(* Monotonicity of [Kleene3.true] under refinement. If [same_or_before x y]
+ * is [Kleene3.true], it remains so when each interval is replaced by a
  * refinement of it. No validity is assumed.
  *)
 (* same_or_before.truth.narrowing *)
@@ -304,21 +304,20 @@ End truth. (* same_or_before.truth *)
 
 Module falsity. (* same_or_before.falsity *)
 
-(* Soundness of [Kleene3.false]. If [x] is certainly not the same as or
- * before [y], then the condition fails in every world of [x] and every world
- * of [y].
+(* Soundness of [Kleene3.false]. If [same_or_before x y] is [Kleene3.false],
+ * then the condition fails in every world of [x] and every world of [y].
  *)
 (* same_or_before.falsity.soundness *)
 Theorem soundness
   : forall (x : Interval) (y : Interval)
            (a : Chronon) (b : Chronon) (c : Chronon) (d : Chronon) .
       same_or_before x y = Kleene3.false ->
-      Interval.World x a b ->
-      Interval.World y c d ->
+      Interval.Completion x a b ->
+      Interval.Completion y c d ->
       ~ (b <= c).
 Proof.
   intros x y a b c d f w1 w2.
-  simpl Interval.World in &w1, &w2.
+  simpl Interval.Completion in &w1, &w2.
   match &w1 with | ends1 _ end.
   match &ends1 with | _ upper1 end.
   match &w2 with | ends2 _ end.
@@ -327,9 +326,9 @@ Proof.
   ipso (Instant.le.falsity.soundness _ _ _ _ &f &upper1 &lower2).
 Qed.
 
-(* Monotonicity of [Kleene3.false] under refinement. If [x] is certainly not
- * the same as or before [y], it remains so when each interval is replaced by
- * a valid refinement of it.
+(* Monotonicity of [Kleene3.false] under refinement. If [same_or_before x y]
+ * is [Kleene3.false], it remains so when each interval is replaced by a
+ * valid refinement of it.
  *)
 (* same_or_before.falsity.narrowing *)
 Theorem narrowing
@@ -375,8 +374,8 @@ Module meets_before. (* meets_before *)
 
 Module truth. (* meets_before.truth *)
 
-(* Soundness of [Kleene3.true]. If [x] certainly meets [y] before it, then in
- * every world of [x] and every world of [y] the end of [x] precedes the
+(* Soundness of [Kleene3.true]. If [meets_before x y] is [Kleene3.true], then
+ * in every world of [x] and every world of [y] the end of [x] precedes the
  * start of [y], and the start of [y] does not exceed the saturating
  * successor of the end of [x].
  *)
@@ -385,16 +384,16 @@ Theorem soundness
   : forall (x : Interval) (y : Interval)
            (a : Chronon) (b : Chronon) (c : Chronon) (d : Chronon) .
       meets_before x y = Kleene3.true ->
-      Interval.World x a b ->
-      Interval.World y c d ->
+      Interval.Completion x a b ->
+      Interval.Completion y c d ->
       b < c /\ c <= Chronon.saturating_successor b.
 Proof.
   intros x y a b c d t w1 w2.
   ipso (Allen.meets.truth.soundness &x &y &a &b &c &d &t &w1 &w2).
 Qed.
 
-(* Monotonicity of [Kleene3.true] under refinement. If [x] certainly meets
- * [y] before it, it remains so when each interval is replaced by a
+(* Monotonicity of [Kleene3.true] under refinement. If [meets_before x y] is
+ * [Kleene3.true], it remains so when each interval is replaced by a
  * refinement of it. No validity is assumed.
  *)
 (* meets_before.truth.narrowing *)
@@ -413,26 +412,25 @@ End truth. (* meets_before.truth *)
 
 Module falsity. (* meets_before.falsity *)
 
-(* Soundness of [Kleene3.false]. If [x] certainly does not meet [y] before
- * it, then the condition fails in every world of [x] and every world of
- * [y].
+(* Soundness of [Kleene3.false]. If [meets_before x y] is [Kleene3.false],
+ * then the condition fails in every world of [x] and every world of [y].
  *)
 (* meets_before.falsity.soundness *)
 Theorem soundness
   : forall (x : Interval) (y : Interval)
            (a : Chronon) (b : Chronon) (c : Chronon) (d : Chronon) .
       meets_before x y = Kleene3.false ->
-      Interval.World x a b ->
-      Interval.World y c d ->
+      Interval.Completion x a b ->
+      Interval.Completion y c d ->
       ~ (b < c /\ c <= Chronon.saturating_successor b).
 Proof.
   intros x y a b c d f w1 w2.
   ipso (Allen.meets.falsity.soundness &x &y &a &b &c &d &f &w1 &w2).
 Qed.
 
-(* Monotonicity of [Kleene3.false] under refinement. If [x] certainly does
- * not meet [y] before it, it remains so when each interval is replaced by a
- * valid refinement of it.
+(* Monotonicity of [Kleene3.false] under refinement. If [meets_before x y] is
+ * [Kleene3.false], it remains so when each interval is replaced by a valid
+ * refinement of it.
  *)
 (* meets_before.falsity.narrowing *)
 Theorem narrowing
@@ -474,17 +472,17 @@ Module meets. (* meets *)
 
 Module truth. (* meets.truth *)
 
-(* Soundness of [Kleene3.true]. If [x] certainly meets [y], then in every
- * world of [x] and every world of [y] one of the two intervals ends at the
- * chronon before the start of the other.
+(* Soundness of [Kleene3.true]. If [meets x y] is [Kleene3.true], then in
+ * every world of [x] and every world of [y] one of the two intervals ends at
+ * the chronon before the start of the other.
  *)
 (* meets.truth.soundness *)
 Theorem soundness
   : forall (x : Interval) (y : Interval)
            (a : Chronon) (b : Chronon) (c : Chronon) (d : Chronon) .
       meets x y = Kleene3.true ->
-      Interval.World x a b ->
-      Interval.World y c d ->
+      Interval.Completion x a b ->
+      Interval.Completion y c d ->
       (b < c /\ c <= Chronon.saturating_successor b)
       \/ (d < a /\ a <= Chronon.saturating_successor d).
 Proof.
@@ -495,9 +493,9 @@ Proof.
   - ipso (disjoin _, (meets_before.truth.soundness &y &x &c &d &a &b &t2 &w2 &w1)).
 Qed.
 
-(* Monotonicity of [Kleene3.true] under refinement. If [x] certainly meets
- * [y], it remains so when each interval is replaced by a refinement of it.
- * No validity is assumed.
+(* Monotonicity of [Kleene3.true] under refinement. If [meets x y] is
+ * [Kleene3.true], it remains so when each interval is replaced by a
+ * refinement of it. No validity is assumed.
  *)
 (* meets.truth.narrowing *)
 Theorem narrowing
@@ -528,7 +526,7 @@ End truth. (* meets.truth *)
 
 Module falsity. (* meets.falsity *)
 
-(* Soundness of [Kleene3.false]. If [x] certainly does not meet [y], then the
+(* Soundness of [Kleene3.false]. If [meets x y] is [Kleene3.false], then the
  * condition fails in every world of [x] and every world of [y].
  *)
 (* meets.falsity.soundness *)
@@ -536,8 +534,8 @@ Theorem soundness
   : forall (x : Interval) (y : Interval)
            (a : Chronon) (b : Chronon) (c : Chronon) (d : Chronon) .
       meets x y = Kleene3.false ->
-      Interval.World x a b ->
-      Interval.World y c d ->
+      Interval.Completion x a b ->
+      Interval.Completion y c d ->
       ~ ((b < c /\ c <= Chronon.saturating_successor b)
          \/ (d < a /\ a <= Chronon.saturating_successor d)).
 Proof.
@@ -551,8 +549,8 @@ Proof.
   - ipso (meets_before.falsity.soundness &y &x &c &d &a &b &f2 &w2 &w1 &p2).
 Qed.
 
-(* Monotonicity of [Kleene3.false] under refinement. If [x] certainly does
- * not meet [y], it remains so when each interval is replaced by a valid
+(* Monotonicity of [Kleene3.false] under refinement. If [meets x y] is
+ * [Kleene3.false], it remains so when each interval is replaced by a valid
  * refinement of it.
  *)
 (* meets.falsity.narrowing *)
@@ -613,21 +611,21 @@ Module overlaps. (* overlaps *)
 
 Module truth. (* overlaps.truth *)
 
-(* Soundness of [Kleene3.true]. If [x] certainly overlaps [y], then in every
- * world of [x] and every world of [y], [y] starts no later than [x] ends and
- * [x] starts no later than [y] ends.
+(* Soundness of [Kleene3.true]. If [overlaps x y] is [Kleene3.true], then in
+ * every world of [x] and every world of [y], [y] starts no later than [x]
+ * ends and [x] starts no later than [y] ends.
  *)
 (* overlaps.truth.soundness *)
 Theorem soundness
   : forall (x : Interval) (y : Interval)
            (a : Chronon) (b : Chronon) (c : Chronon) (d : Chronon) .
       overlaps x y = Kleene3.true ->
-      Interval.World x a b ->
-      Interval.World y c d ->
+      Interval.Completion x a b ->
+      Interval.Completion y c d ->
       c <= b /\ a <= d.
 Proof.
   intros x y a b c d t w1 w2.
-  simpl Interval.World in &w1, &w2.
+  simpl Interval.Completion in &w1, &w2.
   match &w1 with | ends1 _ end.
   match &ends1 with | lower1 upper1 end.
   match &w2 with | ends2 _ end.
@@ -640,9 +638,9 @@ Proof.
       (Instant.le.truth.soundness _ _ _ _ &t2 &lower1 &upper2)).
 Qed.
 
-(* Monotonicity of [Kleene3.true] under refinement. If [x] certainly overlaps
- * [y], it remains so when each interval is replaced by a refinement of it.
- * No validity is assumed.
+(* Monotonicity of [Kleene3.true] under refinement. If [overlaps x y] is
+ * [Kleene3.true], it remains so when each interval is replaced by a
+ * refinement of it. No validity is assumed.
  *)
 (* overlaps.truth.narrowing *)
 Theorem narrowing
@@ -670,7 +668,7 @@ End truth. (* overlaps.truth *)
 
 Module falsity. (* overlaps.falsity *)
 
-(* Soundness of [Kleene3.false]. If [x] certainly does not overlap [y], then
+(* Soundness of [Kleene3.false]. If [overlaps x y] is [Kleene3.false], then
  * the condition fails in every world of [x] and every world of [y].
  *)
 (* overlaps.falsity.soundness *)
@@ -678,12 +676,12 @@ Theorem soundness
   : forall (x : Interval) (y : Interval)
            (a : Chronon) (b : Chronon) (c : Chronon) (d : Chronon) .
       overlaps x y = Kleene3.false ->
-      Interval.World x a b ->
-      Interval.World y c d ->
+      Interval.Completion x a b ->
+      Interval.Completion y c d ->
       ~ (c <= b /\ a <= d).
 Proof.
   intros x y a b c d f w1 w2.
-  simpl Interval.World in &w1, &w2.
+  simpl Interval.Completion in &w1, &w2.
   match &w1 with | ends1 _ end.
   match &ends1 with | lower1 upper1 end.
   match &w2 with | ends2 _ end.
@@ -697,8 +695,8 @@ Proof.
   - ipso (Instant.le.falsity.soundness _ _ _ _ &f2 &lower1 &upper2 &p2).
 Qed.
 
-(* Monotonicity of [Kleene3.false] under refinement. If [x] certainly does
- * not overlap [y], it remains so when each interval is replaced by a valid
+(* Monotonicity of [Kleene3.false] under refinement. If [overlaps x y] is
+ * [Kleene3.false], it remains so when each interval is replaced by a valid
  * refinement of it.
  *)
 (* overlaps.falsity.narrowing *)
@@ -765,24 +763,24 @@ Module overlaps_before. (* overlaps_before *)
 
 Module truth. (* overlaps_before.truth *)
 
-(* Soundness of [Kleene3.true]. If [x] certainly overlaps [y] before it, then
- * in every world of [x] and every world of [y] the two intervals overlap and
- * [x] starts before [y].
+(* Soundness of [Kleene3.true]. If [overlaps_before x y] is [Kleene3.true],
+ * then in every world of [x] and every world of [y] the two intervals
+ * overlap and [x] starts before [y].
  *)
 (* overlaps_before.truth.soundness *)
 Theorem soundness
   : forall (x : Interval) (y : Interval)
            (a : Chronon) (b : Chronon) (c : Chronon) (d : Chronon) .
       overlaps_before x y = Kleene3.true ->
-      Interval.World x a b ->
-      Interval.World y c d ->
+      Interval.Completion x a b ->
+      Interval.Completion y c d ->
       (c <= b /\ a <= d) /\ a < c.
 Proof.
   intros x y a b c d t w1 w2.
   simpl overlaps_before in &t.
   match (modus aequans (Kleene3.conjunction.truth.specification _ _), &t) with | t1 t2 end.
   let proof shared := overlaps.truth.soundness &x &y &a &b &c &d &t1 &w1 &w2.
-  simpl Interval.World in &w1, &w2.
+  simpl Interval.Completion in &w1, &w2.
   match &w1 with | ends1 _ end.
   match &ends1 with | lower1 _ end.
   match &w2 with | ends2 _ end.
@@ -793,8 +791,8 @@ Proof.
       (Instant.lt.truth.soundness _ _ _ _ &t2 &lower1 &lower2)).
 Qed.
 
-(* Monotonicity of [Kleene3.true] under refinement. If [x] certainly overlaps
- * [y] before it, it remains so when each interval is replaced by a
+(* Monotonicity of [Kleene3.true] under refinement. If [overlaps_before x y]
+ * is [Kleene3.true], it remains so when each interval is replaced by a
  * refinement of it. No validity is assumed.
  *)
 (* overlaps_before.truth.narrowing *)
@@ -822,17 +820,16 @@ End truth. (* overlaps_before.truth *)
 
 Module falsity. (* overlaps_before.falsity *)
 
-(* Soundness of [Kleene3.false]. If [x] certainly does not overlap [y] before
- * it, then the condition fails in every world of [x] and every world of
- * [y].
+(* Soundness of [Kleene3.false]. If [overlaps_before x y] is [Kleene3.false],
+ * then the condition fails in every world of [x] and every world of [y].
  *)
 (* overlaps_before.falsity.soundness *)
 Theorem soundness
   : forall (x : Interval) (y : Interval)
            (a : Chronon) (b : Chronon) (c : Chronon) (d : Chronon) .
       overlaps_before x y = Kleene3.false ->
-      Interval.World x a b ->
-      Interval.World y c d ->
+      Interval.Completion x a b ->
+      Interval.Completion y c d ->
       ~ ((c <= b /\ a <= d) /\ a < c).
 Proof.
   intros x y a b c d f w1 w2.
@@ -842,7 +839,7 @@ Proof.
   match &both with | p1 p2 end.
   match (modus aequans (Kleene3.conjunction.falsity.specification _ _), &f) with | f1 | f2 end.
   - ipso (overlaps.falsity.soundness &x &y &a &b &c &d &f1 &w1 &w2 &p1).
-  - simpl Interval.World in &w1, &w2.
+  - simpl Interval.Completion in &w1, &w2.
     match &w1 with | ends1 _ end.
     match &ends1 with | lower1 _ end.
     match &w2 with | ends2 _ end.
@@ -850,9 +847,9 @@ Proof.
     ipso (Instant.lt.falsity.soundness _ _ _ _ &f2 &lower1 &lower2 &p2).
 Qed.
 
-(* Monotonicity of [Kleene3.false] under refinement. If [x] certainly does
- * not overlap [y] before it, it remains so when each interval is replaced by
- * a valid refinement of it.
+(* Monotonicity of [Kleene3.false] under refinement. If [overlaps_before x y]
+ * is [Kleene3.false], it remains so when each interval is replaced by a
+ * valid refinement of it.
  *)
 (* overlaps_before.falsity.narrowing *)
 Theorem narrowing
@@ -919,24 +916,24 @@ Module overlaps_after. (* overlaps_after *)
 
 Module truth. (* overlaps_after.truth *)
 
-(* Soundness of [Kleene3.true]. If [x] certainly overlaps [y] after it, then
- * in every world of [x] and every world of [y] the two intervals overlap and
- * [x] ends after [y].
+(* Soundness of [Kleene3.true]. If [overlaps_after x y] is [Kleene3.true],
+ * then in every world of [x] and every world of [y] the two intervals
+ * overlap and [x] ends after [y].
  *)
 (* overlaps_after.truth.soundness *)
 Theorem soundness
   : forall (x : Interval) (y : Interval)
            (a : Chronon) (b : Chronon) (c : Chronon) (d : Chronon) .
       overlaps_after x y = Kleene3.true ->
-      Interval.World x a b ->
-      Interval.World y c d ->
+      Interval.Completion x a b ->
+      Interval.Completion y c d ->
       (c <= b /\ a <= d) /\ d < b.
 Proof.
   intros x y a b c d t w1 w2.
   simpl overlaps_after in &t.
   match (modus aequans (Kleene3.conjunction.truth.specification _ _), &t) with | t1 t2 end.
   let proof shared := overlaps.truth.soundness &x &y &a &b &c &d &t1 &w1 &w2.
-  simpl Interval.World in &w1, &w2.
+  simpl Interval.Completion in &w1, &w2.
   match &w1 with | ends1 _ end.
   match &ends1 with | _ upper1 end.
   match &w2 with | ends2 _ end.
@@ -947,9 +944,9 @@ Proof.
       (Instant.lt.truth.soundness _ _ _ _ &t2 &upper2 &upper1)).
 Qed.
 
-(* Monotonicity of [Kleene3.true] under refinement. If [x] certainly overlaps
- * [y] after it, it remains so when each interval is replaced by a refinement
- * of it. No validity is assumed.
+(* Monotonicity of [Kleene3.true] under refinement. If [overlaps_after x y]
+ * is [Kleene3.true], it remains so when each interval is replaced by a
+ * refinement of it. No validity is assumed.
  *)
 (* overlaps_after.truth.narrowing *)
 Theorem narrowing
@@ -976,17 +973,16 @@ End truth. (* overlaps_after.truth *)
 
 Module falsity. (* overlaps_after.falsity *)
 
-(* Soundness of [Kleene3.false]. If [x] certainly does not overlap [y] after
- * it, then the condition fails in every world of [x] and every world of
- * [y].
+(* Soundness of [Kleene3.false]. If [overlaps_after x y] is [Kleene3.false],
+ * then the condition fails in every world of [x] and every world of [y].
  *)
 (* overlaps_after.falsity.soundness *)
 Theorem soundness
   : forall (x : Interval) (y : Interval)
            (a : Chronon) (b : Chronon) (c : Chronon) (d : Chronon) .
       overlaps_after x y = Kleene3.false ->
-      Interval.World x a b ->
-      Interval.World y c d ->
+      Interval.Completion x a b ->
+      Interval.Completion y c d ->
       ~ ((c <= b /\ a <= d) /\ d < b).
 Proof.
   intros x y a b c d f w1 w2.
@@ -996,7 +992,7 @@ Proof.
   match &both with | p1 p2 end.
   match (modus aequans (Kleene3.conjunction.falsity.specification _ _), &f) with | f1 | f2 end.
   - ipso (overlaps.falsity.soundness &x &y &a &b &c &d &f1 &w1 &w2 &p1).
-  - simpl Interval.World in &w1, &w2.
+  - simpl Interval.Completion in &w1, &w2.
     match &w1 with | ends1 _ end.
     match &ends1 with | _ upper1 end.
     match &w2 with | ends2 _ end.
@@ -1004,9 +1000,9 @@ Proof.
     ipso (Instant.lt.falsity.soundness _ _ _ _ &f2 &upper2 &upper1 &p2).
 Qed.
 
-(* Monotonicity of [Kleene3.false] under refinement. If [x] certainly does
- * not overlap [y] after it, it remains so when each interval is replaced by
- * a valid refinement of it.
+(* Monotonicity of [Kleene3.false] under refinement. If [overlaps_after x y]
+ * is [Kleene3.false], it remains so when each interval is replaced by a
+ * valid refinement of it.
  *)
 (* overlaps_after.falsity.narrowing *)
 Theorem narrowing
@@ -1073,8 +1069,8 @@ Module starts. (* starts *)
 
 Module truth. (* starts.truth *)
 
-(* Soundness of [Kleene3.true]. If [x] certainly starts [y], then in every
- * world of [x] and every world of [y] both intervals start at the same
+(* Soundness of [Kleene3.true]. If [starts x y] is [Kleene3.true], then in
+ * every world of [x] and every world of [y] both intervals start at the same
  * chronon and [x] ends no later than [y].
  *)
 (* starts.truth.soundness *)
@@ -1082,12 +1078,12 @@ Theorem soundness
   : forall (x : Interval) (y : Interval)
            (a : Chronon) (b : Chronon) (c : Chronon) (d : Chronon) .
       starts x y = Kleene3.true ->
-      Interval.World x a b ->
-      Interval.World y c d ->
+      Interval.Completion x a b ->
+      Interval.Completion y c d ->
       a = c /\ b <= d.
 Proof.
   intros x y a b c d t w1 w2.
-  simpl Interval.World in &w1, &w2.
+  simpl Interval.Completion in &w1, &w2.
   match &w1 with | ends1 _ end.
   match &ends1 with | lower1 upper1 end.
   match &w2 with | ends2 _ end.
@@ -1100,9 +1096,9 @@ Proof.
       (Instant.le.truth.soundness _ _ _ _ &t2 &upper1 &upper2)).
 Qed.
 
-(* Monotonicity of [Kleene3.true] under refinement. If [x] certainly starts
- * [y], it remains so when each interval is replaced by a refinement of it.
- * No validity is assumed.
+(* Monotonicity of [Kleene3.true] under refinement. If [starts x y] is
+ * [Kleene3.true], it remains so when each interval is replaced by a
+ * refinement of it. No validity is assumed.
  *)
 (* starts.truth.narrowing *)
 Theorem narrowing
@@ -1130,20 +1126,20 @@ End truth. (* starts.truth *)
 
 Module falsity. (* starts.falsity *)
 
-(* Soundness of [Kleene3.false]. If [x] certainly does not start [y], then
- * the condition fails in every world of [x] and every world of [y].
+(* Soundness of [Kleene3.false]. If [starts x y] is [Kleene3.false], then the
+ * condition fails in every world of [x] and every world of [y].
  *)
 (* starts.falsity.soundness *)
 Theorem soundness
   : forall (x : Interval) (y : Interval)
            (a : Chronon) (b : Chronon) (c : Chronon) (d : Chronon) .
       starts x y = Kleene3.false ->
-      Interval.World x a b ->
-      Interval.World y c d ->
+      Interval.Completion x a b ->
+      Interval.Completion y c d ->
       ~ (a = c /\ b <= d).
 Proof.
   intros x y a b c d f w1 w2.
-  simpl Interval.World in &w1, &w2.
+  simpl Interval.Completion in &w1, &w2.
   match &w1 with | ends1 _ end.
   match &ends1 with | lower1 upper1 end.
   match &w2 with | ends2 _ end.
@@ -1157,8 +1153,8 @@ Proof.
   - ipso (Instant.le.falsity.soundness _ _ _ _ &f2 &upper1 &upper2 &p2).
 Qed.
 
-(* Monotonicity of [Kleene3.false] under refinement. If [x] certainly does
- * not start [y], it remains so when each interval is replaced by a valid
+(* Monotonicity of [Kleene3.false] under refinement. If [starts x y] is
+ * [Kleene3.false], it remains so when each interval is replaced by a valid
  * refinement of it.
  *)
 (* starts.falsity.narrowing *)
@@ -1225,21 +1221,21 @@ Module ends. (* ends *)
 
 Module truth. (* ends.truth *)
 
-(* Soundness of [Kleene3.true]. If [x] certainly ends [y], then in every
- * world of [x] and every world of [y], [x] starts no earlier than [y] and
- * both intervals end at the same chronon.
+(* Soundness of [Kleene3.true]. If [ends x y] is [Kleene3.true], then in
+ * every world of [x] and every world of [y], [x] starts no earlier than [y]
+ * and both intervals end at the same chronon.
  *)
 (* ends.truth.soundness *)
 Theorem soundness
   : forall (x : Interval) (y : Interval)
            (a : Chronon) (b : Chronon) (c : Chronon) (d : Chronon) .
       ends x y = Kleene3.true ->
-      Interval.World x a b ->
-      Interval.World y c d ->
+      Interval.Completion x a b ->
+      Interval.Completion y c d ->
       c <= a /\ b = d.
 Proof.
   intros x y a b c d t w1 w2.
-  simpl Interval.World in &w1, &w2.
+  simpl Interval.Completion in &w1, &w2.
   match &w1 with | ends1 _ end.
   match &ends1 with | lower1 upper1 end.
   match &w2 with | ends2 _ end.
@@ -1252,9 +1248,9 @@ Proof.
       (Instant.eq.truth.soundness _ _ _ _ &t2 &upper1 &upper2)).
 Qed.
 
-(* Monotonicity of [Kleene3.true] under refinement. If [x] certainly ends
- * [y], it remains so when each interval is replaced by a refinement of it.
- * No validity is assumed.
+(* Monotonicity of [Kleene3.true] under refinement. If [ends x y] is
+ * [Kleene3.true], it remains so when each interval is replaced by a
+ * refinement of it. No validity is assumed.
  *)
 (* ends.truth.narrowing *)
 Theorem narrowing
@@ -1282,7 +1278,7 @@ End truth. (* ends.truth *)
 
 Module falsity. (* ends.falsity *)
 
-(* Soundness of [Kleene3.false]. If [x] certainly does not end [y], then the
+(* Soundness of [Kleene3.false]. If [ends x y] is [Kleene3.false], then the
  * condition fails in every world of [x] and every world of [y].
  *)
 (* ends.falsity.soundness *)
@@ -1290,12 +1286,12 @@ Theorem soundness
   : forall (x : Interval) (y : Interval)
            (a : Chronon) (b : Chronon) (c : Chronon) (d : Chronon) .
       ends x y = Kleene3.false ->
-      Interval.World x a b ->
-      Interval.World y c d ->
+      Interval.Completion x a b ->
+      Interval.Completion y c d ->
       ~ (c <= a /\ b = d).
 Proof.
   intros x y a b c d f w1 w2.
-  simpl Interval.World in &w1, &w2.
+  simpl Interval.Completion in &w1, &w2.
   match &w1 with | ends1 _ end.
   match &ends1 with | lower1 upper1 end.
   match &w2 with | ends2 _ end.
@@ -1309,8 +1305,8 @@ Proof.
   - ipso (Instant.eq.falsity.soundness _ _ _ _ &f2 &upper1 &upper2 &p2).
 Qed.
 
-(* Monotonicity of [Kleene3.false] under refinement. If [x] certainly does
- * not end [y], it remains so when each interval is replaced by a valid
+(* Monotonicity of [Kleene3.false] under refinement. If [ends x y] is
+ * [Kleene3.false], it remains so when each interval is replaced by a valid
  * refinement of it.
  *)
 (* ends.falsity.narrowing *)
@@ -1377,21 +1373,21 @@ Module includes. (* includes *)
 
 Module truth. (* includes.truth *)
 
-(* Soundness of [Kleene3.true]. If [x] certainly includes [y], then in every
- * world of [x] and every world of [y], [x] starts no later than [y] and ends
- * no earlier than [y].
+(* Soundness of [Kleene3.true]. If [includes x y] is [Kleene3.true], then in
+ * every world of [x] and every world of [y], [x] starts no later than [y]
+ * and ends no earlier than [y].
  *)
 (* includes.truth.soundness *)
 Theorem soundness
   : forall (x : Interval) (y : Interval)
            (a : Chronon) (b : Chronon) (c : Chronon) (d : Chronon) .
       includes x y = Kleene3.true ->
-      Interval.World x a b ->
-      Interval.World y c d ->
+      Interval.Completion x a b ->
+      Interval.Completion y c d ->
       a <= c /\ d <= b.
 Proof.
   intros x y a b c d t w1 w2.
-  simpl Interval.World in &w1, &w2.
+  simpl Interval.Completion in &w1, &w2.
   match &w1 with | ends1 _ end.
   match &ends1 with | lower1 upper1 end.
   match &w2 with | ends2 _ end.
@@ -1404,9 +1400,9 @@ Proof.
       (Instant.le.truth.soundness _ _ _ _ &t2 &upper2 &upper1)).
 Qed.
 
-(* Monotonicity of [Kleene3.true] under refinement. If [x] certainly includes
- * [y], it remains so when each interval is replaced by a refinement of it.
- * No validity is assumed.
+(* Monotonicity of [Kleene3.true] under refinement. If [includes x y] is
+ * [Kleene3.true], it remains so when each interval is replaced by a
+ * refinement of it. No validity is assumed.
  *)
 (* includes.truth.narrowing *)
 Theorem narrowing
@@ -1434,7 +1430,7 @@ End truth. (* includes.truth *)
 
 Module falsity. (* includes.falsity *)
 
-(* Soundness of [Kleene3.false]. If [x] certainly does not include [y], then
+(* Soundness of [Kleene3.false]. If [includes x y] is [Kleene3.false], then
  * the condition fails in every world of [x] and every world of [y].
  *)
 (* includes.falsity.soundness *)
@@ -1442,12 +1438,12 @@ Theorem soundness
   : forall (x : Interval) (y : Interval)
            (a : Chronon) (b : Chronon) (c : Chronon) (d : Chronon) .
       includes x y = Kleene3.false ->
-      Interval.World x a b ->
-      Interval.World y c d ->
+      Interval.Completion x a b ->
+      Interval.Completion y c d ->
       ~ (a <= c /\ d <= b).
 Proof.
   intros x y a b c d f w1 w2.
-  simpl Interval.World in &w1, &w2.
+  simpl Interval.Completion in &w1, &w2.
   match &w1 with | ends1 _ end.
   match &ends1 with | lower1 upper1 end.
   match &w2 with | ends2 _ end.
@@ -1461,8 +1457,8 @@ Proof.
   - ipso (Instant.le.falsity.soundness _ _ _ _ &f2 &upper2 &upper1 &p2).
 Qed.
 
-(* Monotonicity of [Kleene3.false] under refinement. If [x] certainly does
- * not include [y], it remains so when each interval is replaced by a valid
+(* Monotonicity of [Kleene3.false] under refinement. If [includes x y] is
+ * [Kleene3.false], it remains so when each interval is replaced by a valid
  * refinement of it.
  *)
 (* includes.falsity.narrowing *)
@@ -1529,24 +1525,24 @@ Module properly_includes. (* properly_includes *)
 
 Module truth. (* properly_includes.truth *)
 
-(* Soundness of [Kleene3.true]. If [x] certainly properly includes [y], then
- * in every world of [x] and every world of [y], [x] includes [y], and [x]
- * starts before [y] or ends after [y].
+(* Soundness of [Kleene3.true]. If [properly_includes x y] is
+ * [Kleene3.true], then in every world of [x] and every world of [y], [x]
+ * includes [y], and [x] starts before [y] or ends after [y].
  *)
 (* properly_includes.truth.soundness *)
 Theorem soundness
   : forall (x : Interval) (y : Interval)
            (a : Chronon) (b : Chronon) (c : Chronon) (d : Chronon) .
       properly_includes x y = Kleene3.true ->
-      Interval.World x a b ->
-      Interval.World y c d ->
+      Interval.Completion x a b ->
+      Interval.Completion y c d ->
       (a <= c /\ d <= b) /\ (a < c \/ d < b).
 Proof.
   intros x y a b c d t w1 w2.
   simpl properly_includes in &t.
   match (modus aequans (Kleene3.conjunction.truth.specification _ _), &t) with | t1 t2 end.
   let proof inside := includes.truth.soundness &x &y &a &b &c &d &t1 &w1 &w2.
-  simpl Interval.World in &w1, &w2.
+  simpl Interval.Completion in &w1, &w2.
   match &w1 with | ends1 _ end.
   match &ends1 with | lower1 upper1 end.
   match &w2 with | ends2 _ end.
@@ -1562,9 +1558,9 @@ Proof.
         (disjoin _, (Instant.lt.truth.soundness _ _ _ _ &t4 &upper2 &upper1))).
 Qed.
 
-(* Monotonicity of [Kleene3.true] under refinement. If [x] certainly properly
- * includes [y], it remains so when each interval is replaced by a refinement
- * of it. No validity is assumed.
+(* Monotonicity of [Kleene3.true] under refinement. If
+ * [properly_includes x y] is [Kleene3.true], it remains so when each
+ * interval is replaced by a refinement of it. No validity is assumed.
  *)
 (* properly_includes.truth.narrowing *)
 Theorem narrowing
@@ -1611,17 +1607,17 @@ End truth. (* properly_includes.truth *)
 
 Module falsity. (* properly_includes.falsity *)
 
-(* Soundness of [Kleene3.false]. If [x] certainly does not properly include
- * [y], then the condition fails in every world of [x] and every world of
- * [y].
+(* Soundness of [Kleene3.false]. If [properly_includes x y] is
+ * [Kleene3.false], then the condition fails in every world of [x] and every
+ * world of [y].
  *)
 (* properly_includes.falsity.soundness *)
 Theorem soundness
   : forall (x : Interval) (y : Interval)
            (a : Chronon) (b : Chronon) (c : Chronon) (d : Chronon) .
       properly_includes x y = Kleene3.false ->
-      Interval.World x a b ->
-      Interval.World y c d ->
+      Interval.Completion x a b ->
+      Interval.Completion y c d ->
       ~ ((a <= c /\ d <= b) /\ (a < c \/ d < b)).
 Proof.
   intros x y a b c d f w1 w2.
@@ -1631,7 +1627,7 @@ Proof.
   match &both with | p1 p2 end.
   match (modus aequans (Kleene3.conjunction.falsity.specification _ _), &f) with | f1 | f2 end.
   - ipso (includes.falsity.soundness &x &y &a &b &c &d &f1 &w1 &w2 &p1).
-  - simpl Interval.World in &w1, &w2.
+  - simpl Interval.Completion in &w1, &w2.
     match &w1 with | ends1 _ end.
     match &ends1 with | lower1 upper1 end.
     match &w2 with | ends2 _ end.
@@ -1642,9 +1638,9 @@ Proof.
     + ipso (Instant.lt.falsity.soundness _ _ _ _ &f4 &upper2 &upper1 &q2).
 Qed.
 
-(* Monotonicity of [Kleene3.false] under refinement. If [x] certainly does
- * not properly include [y], it remains so when each interval is replaced by
- * a valid refinement of it.
+(* Monotonicity of [Kleene3.false] under refinement. If
+ * [properly_includes x y] is [Kleene3.false], it remains so when each
+ * interval is replaced by a valid refinement of it.
  *)
 (* properly_includes.falsity.narrowing *)
 Theorem narrowing

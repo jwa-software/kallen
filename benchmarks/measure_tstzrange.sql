@@ -289,7 +289,7 @@ SELECT
     may_match.found AS may_match,
     tstzrange_measurement.found_outside_must_match,
     tstzrange_measurement.may_match_left_out,
-    round(must_match.milliseconds::numeric, 3) AS kallen_ms,
+    round(must_match.milliseconds::numeric, 3) AS pg_kallen_ms,
     round(tstzrange_measurement.milliseconds::numeric, 3) AS tstzrange_ms
 FROM tstzrange_query
 JOIN tstzrange_measurement

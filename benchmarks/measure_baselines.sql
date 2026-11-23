@@ -1,12 +1,12 @@
 -- SPDX-FileCopyrightText: Junzhe Wang <research@junzhewang.de>
 -- SPDX-License-Identifier: MIT
 
--- The queries of benchmarks/measure_index.sql once more, evaluated without
+-- The queries of benchmarks/measure_pg_kallen.sql once more, evaluated without
 -- the extension, in two ways that a database offers by itself: comparisons
 -- written into the statement with `CASE`, and the same comparisons in a
 -- function of PL/pgSQL that is called for every row. `make measure` runs
 -- this script after the other two, and it reads the tables `query`,
--- `measurement` and `tstzrange_query` that they made.
+-- `pg_kallen_measurement` and `tstzrange_query` that they made.
 --
 -- Both ways give the same three results as the extension: a comparison of
 -- two instants is true, false, or null where the two ranges do not decide
@@ -127,7 +127,7 @@ $$;
 -- One row for a query and a baseline, `sql case` or `plpgsql`: the rows
 -- found, and the time of the middle one of the runs. `query` is the `id` of
 -- a row of the table `query`; it is no reference to it, so that
--- benchmarks/measure_index.sql can drop that table.
+-- benchmarks/measure_pg_kallen.sql can drop that table.
 CREATE TABLE baseline_measurement (
     query integer NOT NULL,
     baseline text NOT NULL,
@@ -223,9 +223,10 @@ BEGIN
                 searched.id, searched.relation;
         END IF;
 
-        SELECT measurement.found INTO STRICT expected
-        FROM measurement
-        WHERE measurement.query = searched.id AND measurement.scan = 'every row';
+        SELECT pg_kallen_measurement.found INTO STRICT expected
+        FROM pg_kallen_measurement
+        WHERE pg_kallen_measurement.query = searched.id
+            AND pg_kallen_measurement.scan = 'every row';
 
         FOREACH baseline IN ARRAY ARRAY['sql case', 'plpgsql'] LOOP
             -- The numbers of the query are the parameters `$1` to `$5` and
@@ -292,9 +293,9 @@ SELECT
     round(sql_case.milliseconds::numeric, 3) AS sql_case_ms,
     round(plpgsql.milliseconds::numeric, 3) AS plpgsql_ms
 FROM query
-JOIN measurement AS by_index
+JOIN pg_kallen_measurement AS by_index
     ON by_index.query = query.id AND by_index.scan = 'index'
-JOIN measurement AS every_row
+JOIN pg_kallen_measurement AS every_row
     ON every_row.query = query.id AND every_row.scan = 'every row'
 JOIN baseline_measurement AS sql_case
     ON sql_case.query = query.id AND sql_case.baseline = 'sql case'

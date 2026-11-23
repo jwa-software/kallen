@@ -320,9 +320,30 @@ mod tests {
         text("[1, 2");
     }
 
+    /// A date-time is read into the chronons that it stands for, which are
+    /// what is stored and what is written back.
+    ///
+    /// The chronons were counted with the `datetime` of Python, as
+    /// microseconds from 2000-01-01T00:00:00Z.
+    #[pg_test]
+    fn a_date_time_is_read_into_its_chronons() {
+        assert_eq!(
+            text("[@2000-01-01T00:00:00.000000Z, @2000-01-01T00:00:00.000005Z]"),
+            "[0, 5]"
+        );
+        assert_eq!(
+            text("[@2026-05, @2026-06-03T10:00+02:00]"),
+            "[830908800000000..833587199999999, 833788800000000..833788859999999]"
+        );
+        assert_eq!(
+            text("[@1999..@2000, infinity]"),
+            "[-31536000000000..31622399999999, infinity]"
+        );
+    }
+
     /// A number that is not a chronon is refused.
     #[pg_test]
-    #[should_panic(expected = "chronon out of range for type kallen_interval")]
+    #[should_panic(expected = "value out of range for type kallen_interval")]
     fn a_number_out_of_range_is_refused() {
         text("[1, 1000000000000000001]");
     }

@@ -30,6 +30,7 @@ pub mod instant;
 pub mod interval;
 pub mod kleene3;
 pub mod literal;
+pub mod operator;
 pub mod partial_date_time;
 pub mod precision;
 pub mod time;

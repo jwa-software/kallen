@@ -15,7 +15,7 @@
 
 use kallen_core::{Bound, Chronon, Instant, Interval, Key, Kleene3, Mode, Relation};
 use kallen_core::{CivilTime, Date, Month, PartialDateTime, Precision, Time};
-use kallen_core::{allen, cql, index};
+use kallen_core::{allen, cql, index, operator};
 
 /// The eight precisions in lower case.
 pub const PRECISIONS: [(&str, Precision); 8] = [
@@ -46,27 +46,27 @@ pub const RELATIONS: [(&str, Relation); 13] = [
     ("finished_by", Relation::FinishedBy),
 ];
 
-/// An operator of CQL between two intervals.
+/// A KAllen operator between two intervals.
 pub type Operator = fn(Interval, Interval) -> Kleene3;
 
-/// The 16 operators of CQL under the names of their functions.
+/// The 16 KAllen operators under the names of their functions.
 pub const OPERATORS: [(&str, Operator); 16] = [
-    ("before", cql::before),
-    ("same_or_before", cql::same_or_before),
-    ("meets_before", cql::meets_before),
-    ("meets", cql::meets),
-    ("overlaps", cql::overlaps),
-    ("overlaps_before", cql::overlaps_before),
-    ("overlaps_after", cql::overlaps_after),
-    ("starts", cql::starts),
-    ("ends", cql::ends),
-    ("includes", cql::includes),
-    ("properly_includes", cql::properly_includes),
-    ("after", cql::after),
-    ("same_or_after", cql::same_or_after),
-    ("meets_after", cql::meets_after),
-    ("included_in", cql::included_in),
-    ("properly_included_in", cql::properly_included_in),
+    ("before", operator::before),
+    ("same_or_before", operator::same_or_before),
+    ("meets_before", operator::meets_before),
+    ("meets", operator::meets),
+    ("overlaps", operator::overlaps),
+    ("overlaps_before", operator::overlaps_before),
+    ("overlaps_after", operator::overlaps_after),
+    ("starts", operator::starts),
+    ("ends", operator::ends),
+    ("includes", operator::includes),
+    ("properly_includes", operator::properly_includes),
+    ("after", operator::after),
+    ("same_or_after", operator::same_or_after),
+    ("meets_after", operator::meets_after),
+    ("included_in", operator::included_in),
+    ("properly_included_in", operator::properly_included_in),
 ];
 
 /// A comparison of CQL between two date-times, by precision.
@@ -149,7 +149,7 @@ fn relation(word: &str) -> Result<Relation, Refusal> {
         .ok_or_else(|| format!("not a relation: {word}"))
 }
 
-/// Reads the name of an operator of CQL.
+/// Reads the name of a KAllen operator.
 ///
 /// * `word` -- a name as in [`OPERATORS`].
 ///
@@ -314,7 +314,7 @@ fn evaluate(words: &[&str]) -> Result<String, Refusal> {
                 interval(&rest[4..8])?,
             ))
         },
-        ["cql", o, rest @ ..] if rest.len() == 8 => {
+        ["operator", o, rest @ ..] if rest.len() == 8 => {
             let o = operator(o)?;
             kleene_text(o(interval(&rest[0..4])?, interval(&rest[4..8])?))
         },

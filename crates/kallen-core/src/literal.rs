@@ -109,7 +109,7 @@ pub fn read_chronon(text: &str) -> Result<Chronon, ReadError> {
 
 /// Reads an instant.
 ///
-/// * `text` -- two chronons with [`RANGE_MARK`] between them, or one
+/// * `text` -- two chronons with two dots between them, or one
 ///   chronon; spaces may stand around each chronon.
 ///
 /// * Returns the instant, valid or not: `3..1` is read as it is written,
@@ -212,7 +212,7 @@ pub fn write_chronon(c: Chronon, out: &mut impl Write) -> fmt::Result {
 ///
 /// * `i` -- valid or not.
 /// * `out` -- receives one chronon for a determinate instant, else the
-///   earliest, [`RANGE_MARK`] and the latest.
+///   earliest, two dots and the latest.
 ///
 /// * Returns the error of `out`, if it has one.
 pub fn write_instant(i: Instant, out: &mut impl Write) -> fmt::Result {

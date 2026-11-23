@@ -14,6 +14,10 @@
 #   make opam       regenerate opam/kallen.opam from dune-project
 #   make deps       install the dependencies into the current opam switch
 #   make data       generate the synthetic patients that the benchmarks read
+#   make install    install the extension, built for release, into the
+#                   PostgreSQL 18 of cargo-pgrx
+#   make load       load the synthetic patients into a database of that
+#                   PostgreSQL
 #
 # The Rocq and OCaml commands run under `opam exec`, so that the dune, the
 # Rocq and the ocamlformat of the active switch are used whether or not the
@@ -33,7 +37,10 @@ SYNTHEA_SHA256 := ed43c20ad40ba5c3bc724503a5af032715fe3c491620b766148e7c2361e6ec
 POPULATION ?= 1000
 SEED ?= 1983
 
-.PHONY: build test lint fmt fmt-check doc clean opam deps data
+# The database that `make load` fills.
+DATABASE ?= kallen_benchmark
+
+.PHONY: build test lint fmt fmt-check doc clean opam deps data install load
 
 build:
 	$(OPAM_EXEC) dune build
@@ -106,3 +113,33 @@ data: benchmarks/tools/synthea-$(SYNTHEA_VERSION).jar
 		--exporter.hospital.fhir.export=false \
 		--exporter.practitioner.fhir.export=false \
 		--exporter.metadata.export=false
+
+# The PostgreSQL is the one that `cargo pgrx init` set up for version 18,
+# the same that the tests of the extension run in; `cargo pgrx info` gives
+# the place of its pg_config. A build for release, because the benchmarks
+# measure it.
+#
+# The tests of the extension install a build of their own into the same
+# PostgreSQL, one for debugging with the tests in it. So this target is run
+# again after `make test`, before anything is measured.
+install:
+	$(CARGO) pgrx install --release --package pg-kallen \
+		--pg-config "$$($(CARGO) pgrx info pg-config pg18)"
+
+# Starts that PostgreSQL, which cargo-pgrx runs on port 28818 for version
+# 18, makes the database when there is none of its name, and runs
+# benchmarks/load.sql in it, in one transaction: a load that fails leaves
+# the database as it was. The psql and the createdb are those beside the
+# pg_config, so that the client is of the version of the server.
+#
+# It needs `make data` and `make install` to have run. The server is left
+# running; `cargo pgrx stop pg18` stops it.
+load:
+	$(CARGO) pgrx start pg18 --package pg-kallen
+	bin="$$(dirname "$$($(CARGO) pgrx info pg-config pg18)")" && \
+	{ "$$bin/psql" --host localhost --port 28818 --list --quiet --tuples-only --no-align \
+		| cut --delimiter='|' --fields=1 \
+		| grep --quiet --line-regexp --fixed-strings -- "$(DATABASE)" \
+		|| "$$bin/createdb" --host localhost --port 28818 -- "$(DATABASE)"; } && \
+	"$$bin/psql" --host localhost --port 28818 --dbname "$(DATABASE)" \
+		--set ON_ERROR_STOP=1 --single-transaction --file benchmarks/load.sql

@@ -56,7 +56,7 @@ pub(crate) fn interval(s: Stored) -> Interval {
             ereport!(
                 ERROR,
                 PgSqlErrorCode::ERRCODE_DATA_CORRUPTED,
-                format!("kallen_interval holds {value}, which is not a chronon")
+                format!("a stored interval holds {value}, which is not a chronon")
             );
         },
     });

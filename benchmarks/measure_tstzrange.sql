@@ -105,6 +105,15 @@ FROM
     ) AS span (place, name, start_time, stop_time)
 ORDER BY relation.place, span.place;
 
+-- The queries whose interval is the period of an encounter: the range is
+-- `time_range` of the row that benchmarks/measure_index.sql chose.
+INSERT INTO tstzrange_query (relation, span, value)
+SELECT query.relation, query.span, event.time_range
+FROM query
+JOIN event ON event.id = query.encounter
+WHERE query.mode = 'MustMatch'
+ORDER BY query.id;
+
 -- One row for a query: the rows found through the index and the time of
 -- the middle one of the runs; the rows found that `MustMatch` does not
 -- find; and the rows that `MayMatch` finds and the range does not.
@@ -165,8 +174,14 @@ BEGIN
         -- A range with no upper end has a null for `upper`, which makes a
         -- comparison null and the row not found; that is right where the
         -- upper end has to be the smaller one, and `contains` asks
-        -- `upper_inf` for the case where it has to be the greater.
+        -- `upper_inf` for the case where it has to be the greater. `=` of
+        -- two ranges is the relation `equals` as it stands.
         condition := CASE searched.relation
+            WHEN 'starts' THEN
+                'time_range <@ $1 AND lower(time_range) = lower($1)'
+                || ' AND upper(time_range) < upper($1)'
+            WHEN 'equals' THEN
+                'time_range = $1'
             WHEN 'before' THEN
                 'time_range << $1 AND upper(time_range) + $2 < lower($1)'
             WHEN 'during' THEN

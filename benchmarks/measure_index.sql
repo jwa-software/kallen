@@ -67,12 +67,17 @@ FROM index_build
 WHERE index_build.name = 'event_period';
 
 -- The queries. `value` is the relation and the interval as the operators
--- take them; the other three columns say in words what it was made from.
+-- take them; `relation`, `mode` and `span` say in words what it was made
+-- from. `encounter` is the `id` of the row of `event` whose period the
+-- interval is, for a query whose interval is taken from the data, and null
+-- for the others. It is no reference to `event`, so that
+-- benchmarks/load.sql can drop that table.
 CREATE TABLE query (
     id integer GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
     relation text NOT NULL,
     mode text NOT NULL,
     span text NOT NULL,
+    encounter bigint,
     value kallen_query NOT NULL
 );
 
@@ -104,6 +109,70 @@ FROM
             (3, 'ten years', '[@2010-01-01T00:00:00.000000Z, @2019-12-31T23:59:59.999999Z]')
     ) AS span (place, name, literal)
 ORDER BY relation.place, mode.place, span.place;
+
+-- Two relations that hold only where ends are the same: `starts`, the same
+-- lower end and a smaller upper end, and `equals`, both ends the same. A
+-- day or a month finds next to nothing under them, since hardly a record
+-- starts with the first microsecond of a day. Their interval is therefore
+-- the period of an encounter of the data: for `starts` the encounter with
+-- which the most other records start while they stop before it, and for
+-- `equals` the one with which the most other records share both ends; of
+-- several with the same number, the one with the least `id`. The same
+-- data gives the same encounter in every run.
+--
+-- The encounters are chosen on `start_time` and `stop_time`, which is
+-- enough to choose by; what a query finds is decided on `period`. The
+-- interval is written as benchmarks/load.sql writes the period of the row.
+WITH shared AS (
+    SELECT
+        encounter.id,
+        encounter.start_text,
+        encounter.stop_text,
+        count(*) FILTER (WHERE other.stop_time < encounter.stop_time) AS starting,
+        count(*) FILTER (WHERE other.stop_time = encounter.stop_time) AS equal
+    FROM event AS encounter
+    JOIN event AS other
+        ON other.start_time = encounter.start_time AND other.id <> encounter.id
+    WHERE encounter.kind = 'encounter'
+    GROUP BY encounter.id, encounter.start_text, encounter.stop_text
+),
+chosen AS (
+    (
+        SELECT 1 AS place, 'starts' AS relation, shared.id, shared.start_text, shared.stop_text
+        FROM shared
+        ORDER BY shared.starting DESC, shared.id
+        LIMIT 1
+    )
+    UNION ALL
+    (
+        SELECT 2, 'equals', shared.id, shared.start_text, shared.stop_text
+        FROM shared
+        ORDER BY shared.equal DESC, shared.id
+        LIMIT 1
+    )
+)
+INSERT INTO query (relation, mode, span, encounter, value)
+SELECT
+    chosen.relation,
+    mode.name,
+    'an encounter',
+    chosen.id,
+    (
+        chosen.relation
+        || ' [@'
+        || replace(chosen.start_text, 'Z', '.000000Z')
+        || ', @'
+        || replace(chosen.stop_text, 'Z', '.000000Z')
+        || ']'
+    )::kallen_query
+FROM
+    chosen,
+    (
+        VALUES
+            (1, 'MustMatch'),
+            (2, 'MayMatch')
+    ) AS mode (place, name)
+ORDER BY chosen.place, mode.place;
 
 -- One row for a query and a way of running it: the rows found, and the
 -- time of the middle one of the runs.

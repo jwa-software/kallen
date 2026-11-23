@@ -21,8 +21,9 @@
 #                   PostgreSQL 18 of cargo-pgrx
 #   make load       load the synthetic patients into a database of that
 #                   PostgreSQL
-#   make measure    build the index over the loaded patients and time a
-#                   list of queries with it and without it
+#   make measure    build the index over the loaded patients, time a list of
+#                   queries with it and without it, and write the results
+#                   into benchmarks/results/
 #
 # The Rocq and OCaml commands run under `opam exec`, so that the dune, the
 # Rocq and the ocamlformat of the active switch are used whether or not the
@@ -158,9 +159,19 @@ load:
 # the second reads what the first measured. What they measure is the
 # library that is installed at that moment, so `make install` has to be the
 # last thing that installed one.
+#
+# The scripts write what they print into benchmarks/results/ as CSV files,
+# and benchmarks/write_environment.sh writes environment.csv beside them:
+# the time, the machine, the versions, the commit and the commands of the
+# run. The directory is not tracked; every run writes the files anew.
 measure:
 	$(CARGO) pgrx start pg18 --package pg-kallen
-	"$$(dirname "$$($(CARGO) pgrx info pg-config pg18)")/psql" \
-		--host localhost --port 28818 --dbname "$(DATABASE)" \
+	mkdir -p benchmarks/results
+	bin="$$(dirname "$$($(CARGO) pgrx info pg-config pg18)")" && \
+	"$$bin/psql" --host localhost --port 28818 --dbname "$(DATABASE)" \
 		--set ON_ERROR_STOP=1 --file benchmarks/measure_index.sql \
-		--file benchmarks/measure_tstzrange.sql
+		--file benchmarks/measure_tstzrange.sql && \
+	PGHOST=localhost PGPORT=28818 PGDATABASE="$(DATABASE)" \
+	SYNTHEA_VERSION="$(SYNTHEA_VERSION)" POPULATION="$(POPULATION)" SEED="$(SEED)" \
+		sh benchmarks/write_environment.sh "$$bin/psql" \
+		> benchmarks/results/environment.csv

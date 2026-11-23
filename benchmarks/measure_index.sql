@@ -10,12 +10,17 @@
 -- way is taken. The two ways must find the same number of rows; the script
 -- stops when they do not.
 --
+-- What it prints at the end it also writes into
+-- benchmarks/results/index.csv; the path is relative to the root of the
+-- repository, from where `make measure` runs the script.
+--
 -- The script can be run again: it removes what it made before.
 
 \set ON_ERROR_STOP on
 
 DROP TABLE IF EXISTS measurement;
 DROP TABLE IF EXISTS query;
+DROP TABLE IF EXISTS index_build;
 DROP INDEX IF EXISTS event_period;
 
 -- A table that was just loaded has no page marked as visible to every
@@ -27,16 +32,39 @@ DROP INDEX IF EXISTS event_period;
 -- runs in one transaction.
 VACUUM (ANALYZE) event;
 
--- The time that psql prints after this statement is the time to build the
--- index.
-\timing on
-CREATE INDEX event_period ON event USING gist (period);
-\timing off
+-- One row for an index: the time to build it, in milliseconds, and its
+-- size. benchmarks/measure_tstzrange.sql adds the row of its index.
+CREATE TABLE index_build (
+    name text PRIMARY KEY,
+    build_ms double precision NOT NULL,
+    bytes bigint NOT NULL
+);
+
+-- The time is taken inside the server, from before the statement to after
+-- it, so that it can be stored; the time that psql would print also holds
+-- the way to the client and back.
+DO $$
+DECLARE
+    began timestamptz;
+BEGIN
+    began := clock_timestamp();
+    CREATE INDEX event_period ON event USING gist (period);
+    INSERT INTO index_build (name, build_ms, bytes)
+    VALUES (
+        'event_period',
+        extract(epoch FROM clock_timestamp() - began) * 1000,
+        pg_relation_size('event_period')
+    );
+END
+$$;
 
 SELECT
     (SELECT count(*) FROM event) AS rows,
     pg_size_pretty(pg_relation_size('event')) AS table_size,
-    pg_size_pretty(pg_relation_size('event_period')) AS index_size;
+    pg_size_pretty(index_build.bytes) AS index_size,
+    round(index_build.build_ms::numeric, 3) AS build_ms
+FROM index_build
+WHERE index_build.name = 'event_period';
 
 -- The queries. `value` is the relation and the interval as the operators
 -- take them; the other three columns say in words what it was made from.
@@ -174,14 +202,15 @@ END
 $$;
 
 -- Each query with the rows found, the two times in milliseconds, and how
--- many times faster the index is.
+-- many times faster the index is. A time has three places after the point:
+-- the clock of the server counts microseconds.
 SELECT
     query.relation,
     query.mode,
     query.span,
     by_index.found,
-    round(every_row.milliseconds::numeric, 2) AS every_row_ms,
-    round(by_index.milliseconds::numeric, 2) AS index_ms,
+    round(every_row.milliseconds::numeric, 3) AS every_row_ms,
+    round(by_index.milliseconds::numeric, 3) AS index_ms,
     round((every_row.milliseconds / by_index.milliseconds)::numeric, 1) AS times_faster
 FROM query
 JOIN measurement AS by_index
@@ -189,3 +218,7 @@ JOIN measurement AS by_index
 JOIN measurement AS every_row
     ON every_row.query = query.id AND every_row.scan = 'every row'
 ORDER BY query.id;
+
+-- The statement above once more, since the buffer of psql is empty, with
+-- its result written as CSV into the file and not printed.
+\g (format=csv) benchmarks/results/index.csv

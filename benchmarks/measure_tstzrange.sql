@@ -20,6 +20,11 @@
 -- that hold for every choice, and the rows that can be in the relation and
 -- that it does not give.
 --
+-- What it prints at the end it also writes into
+-- benchmarks/results/tstzrange.csv, and the two indexes into
+-- benchmarks/results/indexes.csv; the paths are relative to the root of the
+-- repository, from where `make measure` runs the script.
+--
 -- The script can be run again: it removes what it made before.
 
 \set ON_ERROR_STOP on
@@ -27,17 +32,32 @@
 DROP TABLE IF EXISTS tstzrange_measurement;
 DROP TABLE IF EXISTS tstzrange_query;
 DROP INDEX IF EXISTS event_time_range;
+DELETE FROM index_build WHERE index_build.name = 'event_time_range';
 
--- The time that psql prints after this statement is the time to build the
--- index.
-\timing on
-CREATE INDEX event_time_range ON event USING gist (time_range);
-\timing off
+-- The time to build the index and its size, taken and stored as
+-- benchmarks/measure_index.sql does for its index.
+DO $$
+DECLARE
+    began timestamptz;
+BEGIN
+    began := clock_timestamp();
+    CREATE INDEX event_time_range ON event USING gist (time_range);
+    INSERT INTO index_build (name, build_ms, bytes)
+    VALUES (
+        'event_time_range',
+        extract(epoch FROM clock_timestamp() - began) * 1000,
+        pg_relation_size('event_time_range')
+    );
+END
+$$;
 
 SELECT
     (SELECT count(*) FROM event) AS rows,
     pg_size_pretty(pg_relation_size('event')) AS table_size,
-    pg_size_pretty(pg_relation_size('event_time_range')) AS index_size;
+    pg_size_pretty(index_build.bytes) AS index_size,
+    round(index_build.build_ms::numeric, 3) AS build_ms
+FROM index_build
+WHERE index_build.name = 'event_time_range';
 
 -- The queries: the relations and the spans of benchmarks/measure_index.sql,
 -- under the same names, by which a query here finds its two queries there.
@@ -254,8 +274,8 @@ SELECT
     may_match.found AS may_match,
     tstzrange_measurement.found_outside_must_match,
     tstzrange_measurement.may_match_left_out,
-    round(must_match.milliseconds::numeric, 2) AS kallen_ms,
-    round(tstzrange_measurement.milliseconds::numeric, 2) AS tstzrange_ms
+    round(must_match.milliseconds::numeric, 3) AS kallen_ms,
+    round(tstzrange_measurement.milliseconds::numeric, 3) AS tstzrange_ms
 FROM tstzrange_query
 JOIN tstzrange_measurement
     ON tstzrange_measurement.query = tstzrange_query.id
@@ -272,3 +292,17 @@ JOIN query AS may_match_query
 JOIN measurement AS may_match
     ON may_match.query = may_match_query.id AND may_match.scan = 'index'
 ORDER BY tstzrange_query.id;
+
+-- The statement above once more, since the buffer of psql is empty, with
+-- its result written as CSV into the file and not printed.
+\g (format=csv) benchmarks/results/tstzrange.csv
+
+-- The two indexes, that of `kallen_interval` and that of the range.
+SELECT
+    index_build.name,
+    round(index_build.build_ms::numeric, 3) AS build_ms,
+    index_build.bytes
+FROM index_build
+ORDER BY index_build.name;
+
+\g (format=csv) benchmarks/results/indexes.csv

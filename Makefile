@@ -13,9 +13,8 @@
 #   make clean      remove the build directories
 #   make opam       regenerate opam/kallen.opam from dune-project
 #   make deps       install the dependencies into the current opam switch
-#   make conformance
-#                   read the interval tests of the CQL test suite and count
-#                   what is read
+#   make cql-suite  read the interval tests of the CQL test suite, run them
+#                   against the core, and count the results
 #   make data       generate the synthetic patients that the benchmarks read
 #   make install    install the extension, built for release, into the
 #                   PostgreSQL 18 of cargo-pgrx
@@ -46,7 +45,7 @@ SEED ?= 1983
 # The database that `make load` fills.
 DATABASE ?= kallen_benchmark
 
-.PHONY: build test lint fmt fmt-check doc clean opam deps conformance data install load measure
+.PHONY: build test lint fmt fmt-check doc clean opam deps cql-suite data install load measure
 
 build:
 	$(OPAM_EXEC) dune build
@@ -88,8 +87,8 @@ deps:
 	opam install --deps-only --with-dev-setup --yes ./opam/kallen.opam
 
 # The file of the suite is in the crate, so this needs no network.
-conformance:
-	$(CARGO) run --quiet --package kallen-conformance
+cql-suite:
+	$(CARGO) run --quiet --package kallen-cql-suite
 
 # The jar is fetched once. It is written under another name and renamed only
 # when its checksum is the expected one, so that a download that broke off

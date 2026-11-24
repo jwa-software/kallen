@@ -1,29 +1,20 @@
 -- SPDX-FileCopyrightText: Junzhe Wang <research@junzhewang.de>
 -- SPDX-License-Identifier: MIT
 
--- The queries of benchmarks/measure_pg_kallen.sql once more, evaluated without
--- the extension, in two ways that a database offers by itself: comparisons
--- written into the statement with `CASE`, and the same comparisons in a
--- function of PL/pgSQL that is called for every row. `make measure` runs
--- this script after the other two, and it reads the tables `query`,
--- `pg_kallen_measurement` and `tstzrange_query` that they made.
+-- Times the queries of benchmarks/measure_pg_kallen.sql without the
+-- extension, in two ways: comparisons written into the statement with
+-- `CASE`, and the same comparisons in a function of PL/pgSQL that is called
+-- for every row. `make measure` runs it third; it reads the tables `query`,
+-- `pg_kallen_measurement` and `tstzrange_query`.
 --
--- Both ways give the same three results as the extension: a comparison of
--- two instants is true, false, or null where the two ranges do not decide
--- it, and `AND` of SQL joins such results as the three-valued logic of
--- Kleene does. `MustMatch` keeps the rows where the result is true and
--- `MayMatch` those where it is not false. The script stops when a way
--- finds another number of rows than the extension did.
+-- Both return true, false or null, as the extension does: `AND` of SQL on
+-- a null is the conjunction of Kleene. Neither has an index, so every row
+-- is read, from the four chronons that benchmarks/load.sql wrote beside
+-- `period`. The script stops when either finds other rows than the
+-- extension.
 --
--- Neither way has an index: there is none that would serve a comparison of
--- this kind, so every row is read. The intervals are the four chronons of
--- each row that benchmarks/load.sql wrote beside `period`.
---
--- What it prints at the end it also writes into
--- benchmarks/results/baselines.csv; the path is relative to the root of
--- the repository, from where `make measure` runs the script.
---
--- The script can be run again: it removes what it made before.
+-- It writes its result into benchmarks/results/baselines.csv, and it can be
+-- run again.
 
 \set ON_ERROR_STOP on
 
@@ -31,14 +22,8 @@ DROP TABLE IF EXISTS baseline_measurement;
 DROP FUNCTION IF EXISTS baseline_holds;
 
 -- Whether a relation of Allen holds from an interval to the interval of a
--- query, both given by their four chronons.
---
--- A comparison of two instants is written as it is in `instant.rs` of the
--- core: `lt` is true when the latest of the first is before the earliest of
--- the second, false when the earliest of the first is not before the
--- latest of the second, and not known otherwise; `le` likewise, with the
--- two comparisons exchanged; two instants are equal when each is `le` the
--- other. A relation joins such comparisons as `allen.rs` of the core does.
+-- query, both given by their four chronons. The comparisons are those of
+-- `instant.rs` and `allen.rs` of the core.
 --
 -- * `relation` -- `before`, `during`, `overlaps`, `contains`, `starts` or
 --   `equals`.
@@ -47,10 +32,8 @@ DROP FUNCTION IF EXISTS baseline_holds;
 -- * `query_lower_earliest`, `query_lower_latest` -- the lower end of the
 --   interval of the query.
 -- * `query_upper_earliest`, `query_upper_latest` -- its upper end.
--- * `last_chronon` -- the greatest finite chronon. The chronon after an end
---   is that end plus one, but for this chronon and for an infinity, which
---   have none after them; `before` needs that step, since two intervals
---   that meet are not one before the other.
+-- * `last_chronon` -- the greatest finite chronon. `before` steps from an
+--   end to the next chronon, and this one and an infinity have no next.
 --
 -- * Returns true, false, or null where the ranges do not decide.
 CREATE FUNCTION baseline_holds(
@@ -125,8 +108,8 @@ END
 $$;
 
 -- One row for a query and a baseline, `sql case` or `plpgsql`: the rows
--- found, and the time of the middle one of the runs. `query` is the `id` of
--- a row of the table `query`; it is no reference to it, so that
+-- found, and the middle time of the runs. `query` is the `id` of a row of
+-- the table `query`; it is no reference, so that
 -- benchmarks/measure_pg_kallen.sql can drop that table.
 CREATE TABLE baseline_measurement (
     query integer NOT NULL,
@@ -157,15 +140,12 @@ DECLARE
     began timestamptz;
     times double precision[];
 BEGIN
-    -- One process, as in the other two scripts, so that the times can be
-    -- set beside theirs.
+    -- One process, as in the other scripts.
     PERFORM set_config('max_parallel_workers_per_gather', '0', true);
 
     FOR searched IN SELECT * FROM query ORDER BY id LOOP
-        -- The interval of the query as two chronons. It is exact, so each
-        -- end is one chronon, its earliest and its latest at once. The
-        -- range of benchmarks/measure_tstzrange.sql has the two points of
-        -- time; a chronon is the count of microseconds from the origin.
+        -- The interval of the query is exact, so each end is one chronon:
+        -- the microseconds from the origin to that end of its range.
         SELECT tstzrange_query.value INTO STRICT asked
         FROM tstzrange_query
         WHERE tstzrange_query.relation = searched.relation
@@ -173,11 +153,9 @@ BEGIN
         lower_chronon := (extract(epoch FROM lower(asked) - origin) * 1000000)::bigint;
         upper_chronon := (extract(epoch FROM upper(asked) - origin) * 1000000)::bigint;
 
-        -- The relation as comparisons in the statement itself. The text of
-        -- each is that of the function `baseline_holds` above: the columns
-        -- of `clinical_event` have the names of its first four numbers, and
-        -- the subquery `asked` of the statement gives its parameters the
-        -- names of the others.
+        -- The relation as comparisons in the statement. The text is that of
+        -- `baseline_holds` above: the columns of `clinical_event` and the
+        -- subquery `asked` carry the names of its parameters.
         condition := CASE searched.relation
             WHEN 'before' THEN
                 'CASE WHEN CASE WHEN upper_latest >= last_chronon THEN upper_latest'
@@ -229,9 +207,8 @@ BEGIN
             AND pg_kallen_measurement.scan = 'every row';
 
         FOREACH baseline IN ARRAY ARRAY['sql case', 'plpgsql'] LOOP
-            -- The numbers of the query are the parameters `$1` to `$5` and
-            -- the name of the relation is `$6`; none is part of the text.
-            -- A statement uses those that it needs.
+            -- `$1` to `$5` are the numbers of the query and `$6` the name of
+            -- the relation; none is part of the text.
             statement := CASE baseline
                 WHEN 'sql case' THEN
                     'SELECT count(*) FROM clinical_event, (SELECT'
@@ -243,8 +220,8 @@ BEGIN
                     || ' lower_earliest, lower_latest, upper_earliest, upper_latest,'
                     || ' $1, $2, $3, $4, $5)'
             END;
-            -- `MustMatch` keeps a row whose result is true, which is what
-            -- `WHERE` does by itself; `MayMatch` also keeps the null.
+            -- `WHERE` keeps the rows whose result is true, which is
+            -- `MustMatch`; `MayMatch` also keeps the null.
             IF searched.mode = 'MayMatch' THEN
                 statement := statement || ' IS NOT FALSE';
             END IF;
@@ -264,8 +241,7 @@ BEGIN
                     searched.id, baseline, found, expected;
             END IF;
 
-            -- No table of this statement has a column with the name of a
-            -- variable of this block, so each name here is the variable.
+            -- Each name in the list is a variable of this block.
             INSERT INTO baseline_measurement (query, baseline, found, milliseconds)
             SELECT searched.id, baseline, found, sorted.milliseconds
             FROM (
@@ -307,6 +283,6 @@ JOIN baseline_measurement AS plpgsql
     ON plpgsql.query = query.id AND plpgsql.baseline = 'plpgsql'
 ORDER BY query.id;
 
--- The statement above once more, since the buffer of psql is empty, with
--- its result written as CSV into the file and not printed.
+-- With an empty buffer `\g` sends the statement above once more; its result
+-- goes into the file as CSV.
 \g (format=csv) benchmarks/results/baselines.csv

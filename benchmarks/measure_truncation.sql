@@ -1,44 +1,27 @@
 -- SPDX-FileCopyrightText: Junzhe Wang <research@junzhewang.de>
 -- SPDX-License-Identifier: MIT
 
--- What a query returns when a part of the times is known only to the day
--- or to the month, set beside what is true. `make measure` runs this script
--- after the other three, and it reads the tables `query` and
--- `tstzrange_query` that they made.
+-- Two measurements on records whose times are cut down to the day or to
+-- the month. `make measure` runs it fourth; it reads the tables `query` and
+-- `tstzrange_query`.
 --
--- The true times are those of the records that Synthea wrote to the second.
--- For a share of these records the script cuts both times down to their
--- date, or to their month, as a record would have them that was written
--- with no time of day. A query is then evaluated on what is left, in two
--- ways:
+-- The first sets a result beside the truth. The records that Synthea wrote
+-- to the second have true times. For a share of them both times are cut
+-- down, and each query runs on what is left: on a `tstzrange`, where a date
+-- is the first microsecond of its day or month, and on a `kallen_interval`,
+-- where it is the whole day or month. The script counts the rows that the
+-- range finds or misses wrongly. It stops when `MustMatch` finds a row that
+-- is not in the relation on the true times, or when `MayMatch` misses one
+-- that is.
 --
--- - on a `tstzrange`, where a date has to be one point of time and is the
---   first microsecond of its day or month;
--- - on a `kallen_interval`, where a date is the whole day or month.
+-- The second shows what the kernel of an index key saves. `MayMatch` leaves
+-- out a subtree by the hull alone, `MustMatch` also by the kernel, so the
+-- pages of the index that the two read differ by what the kernel saves. It
+-- can save only where times are not known, so the queries also run on
+-- records with all times cut down.
 --
--- Both are set beside the result on the true times. The range can find a
--- row for which the relation does not hold, and miss one for which it
--- does; the script counts both. For `kallen_interval` it counts the rows
--- that `MustMatch` and `MayMatch` find, and it stops when a row that
--- `MustMatch` finds is not in the relation on the true times, or when a row
--- that is in it is not found by `MayMatch`: a result of true or of false
--- has to hold whatever the true times are.
---
--- The second part of the script measures what the kernel of an index key
--- is worth. A key has a hull and a kernel. `MayMatch` leaves out a subtree
--- by the hull alone; `MustMatch` also leaves one out by the kernel. So the
--- pages of the index that a query reads under `MustMatch`, set beside
--- those that it reads under `MayMatch`, show what the kernel saves. On
--- records with exact times a hull and a kernel are the same, and the
--- kernel can save something only where times are not known; so the
--- queries run on the records as they are loaded, and on the records with
--- all times cut down to the day and to the month.
---
--- What it prints it also writes into benchmarks/results/truncation.csv and
--- benchmarks/results/kernel.csv; the paths are relative to the root of the
--- repository, from where `make measure` runs the script.
---
--- The script can be run again: it removes what it made before.
+-- It writes its results into benchmarks/results/truncation.csv and
+-- benchmarks/results/kernel.csv, and it can be run again.
 
 \set ON_ERROR_STOP on
 
@@ -52,27 +35,24 @@ DROP TABLE IF EXISTS truncated_clinical_event;
 
 -- The records with exact times, a share of them with their times cut down.
 -- `id` is that of the row of `clinical_event`; `period` and `time_range`
--- are the two readings of what is left of its times. The table is filled
--- anew for each precision and each share.
+-- are the two readings of what is left.
 CREATE TABLE truncated_clinical_event (
     id bigint PRIMARY KEY,
     period kallen_interval NOT NULL,
     time_range tstzrange NOT NULL
 );
 
--- Fills `truncated_clinical_event` anew: the records with exact times, and
--- of a hundred of them `percent` with both times cut down.
+-- Fills `truncated_clinical_event` anew.
 --
--- A record whose period is in the relation `equals` with itself has two
--- ends that are known to the chronon; only those have a true time to
--- compare with. Which of them are cut down is decided by `id` alone, so
--- that every run cuts the same ones, and so that the records of a smaller
--- share are among those of a greater.
+-- A record whose period `equals` itself has exact times; only those are
+-- taken. Which of them are cut down is decided by `id` alone, so every run
+-- cuts the same ones, and those of a smaller share are among those of a
+-- greater.
 --
 -- * `length` -- how many characters of the text of a time are kept: 10 for
 --   the day, `2020-06-15`, and 7 for the month, `2020-06`.
--- * `suffix` -- what makes the text that is kept a date again for the
---   range: nothing for the day, `-01` for the month.
+-- * `suffix` -- what makes that text a date again for the range: nothing
+--   for the day, `-01` for the month.
 -- * `percent` -- how many of a hundred records are cut down.
 CREATE FUNCTION fill_truncated_clinical_event(length integer, suffix text, percent integer)
 RETURNS void
@@ -107,17 +87,16 @@ AS $$
     WHERE allen_equals(exact.period, exact.period);
 $$;
 
--- One row for a query, a precision and a share of the records:
+-- One row for a query, a precision and a share of the records.
 --
--- - `percent`: how many of a hundred records have their times cut down;
--- - `exact_rows`: the records with exact times, which are all that is
---   looked at;
--- - `true_rows`: those for which the relation holds on the true times;
--- - `wrongly_found`: the rows that the range finds and for which it does
---   not hold;
--- - `wrongly_missed`: the rows for which it holds and that the range does
---   not find;
--- - `must_match`, `may_match`: the rows that the two modes find.
+-- * `percent` -- how many of a hundred records have their times cut down.
+-- * `exact_rows` -- the records with exact times.
+-- * `true_rows` -- those for which the relation holds on the true times.
+-- * `wrongly_found` -- the rows that the range finds and for which it does
+--   not hold.
+-- * `wrongly_missed` -- the rows for which it holds and that the range
+--   does not find.
+-- * `must_match`, `may_match` -- the rows that the two modes find.
 CREATE TABLE truncation_measurement (
     relation text NOT NULL,
     span text NOT NULL,
@@ -134,8 +113,7 @@ CREATE TABLE truncation_measurement (
 
 DO $$
 DECLARE
-    -- The step from a point of time to the next one, which the conditions
-    -- of benchmarks/measure_tstzrange.sql take as `$2`.
+    -- One microsecond, which the conditions of the range take as `$2`.
     chronon CONSTANT interval := interval '1 microsecond';
     setting record;
     searched tstzrange_query%ROWTYPE;
@@ -148,9 +126,8 @@ DECLARE
     may_match bigint;
     unsound bigint;
 BEGIN
-    -- A precision is given by how many characters of the text of a time are
-    -- kept, `2020-06-15` or `2020-06`, and by what makes that text a date
-    -- again for the range, which is nothing or the first day of the month.
+    -- A precision is the `length` and the `suffix` of
+    -- `fill_truncated_clinical_event`.
     FOR setting IN
         SELECT precision.name, precision.length, precision.suffix, share.percent
         FROM
@@ -166,8 +143,7 @@ BEGIN
         ANALYZE truncated_clinical_event;
 
         FOR searched IN SELECT * FROM tstzrange_query ORDER BY id LOOP
-            -- The same query as a `kallen_query`; its two modes have one
-            -- value.
+            -- The same query as a `kallen_query`.
             SELECT query.value INTO STRICT asked
             FROM query
             WHERE query.relation = searched.relation
@@ -175,11 +151,8 @@ BEGIN
                 AND query.mode = 'MustMatch';
 
             -- `pair` has one row for a record: its true period, and the two
-            -- readings of its times as they are after the cut. The
-            -- condition of the range names the column `time_range`, which
-            -- `pair` has once. `$1` is the range of the query, `$2` the
-            -- chronon and `$3` the query of the extension; none is part of
-            -- the text.
+            -- readings of its times after the cut. `$1` is the range of the
+            -- query, `$2` the chronon and `$3` the query of the extension.
             EXECUTE
                 'SELECT count(*),'
                 || ' count(*) FILTER (WHERE holds),'
@@ -206,8 +179,7 @@ BEGIN
                     searched.relation, searched.span, setting.name, setting.percent, unsound;
             END IF;
 
-            -- No table of this statement has a column that is read here, so
-            -- each name in the list of values is the variable.
+            -- Each name in the list of values is a variable of this block.
             INSERT INTO truncation_measurement (
                 relation, span, precision, percent, exact_rows, true_rows,
                 wrongly_found, wrongly_missed, must_match, may_match
@@ -242,14 +214,13 @@ ORDER BY
     truncation_measurement.precision,
     truncation_measurement.percent;
 
--- The statement above once more, since the buffer of psql is empty, with
--- its result written as CSV into the file and not printed.
+-- With an empty buffer `\g` sends the statement above once more; its result
+-- goes into the file as CSV.
 \g (format=csv) benchmarks/results/truncation.csv
 
 -- One row for a query in one mode on one set of records: the rows found,
--- the pages of the index that were read to find them, and the time of the
--- middle one of the runs. `data` says which records: `as loaded`, `cut to
--- the day` or `cut to the month`.
+-- the pages of the index that were read, and the middle time of the runs.
+-- `data` is `as loaded`, `cut to the day` or `cut to the month`.
 CREATE TABLE kernel_measurement (
     data text NOT NULL,
     relation text NOT NULL,
@@ -274,18 +245,15 @@ DECLARE
     began timestamptz;
     times double precision[];
 BEGIN
-    -- One process, and the index. A plain index scan is forbidden too, so
-    -- that the index is read by a bitmap scan: its plan has a node for the
-    -- reading of the index alone, and the pages of that node are those of
-    -- the index and not of the table.
+    -- One process, and a bitmap scan: its plan has a node for the reading
+    -- of the index alone, whose pages are those of the index and not of the
+    -- table.
     PERFORM set_config('max_parallel_workers_per_gather', '0', true);
     PERFORM set_config('enable_seqscan', 'off', true);
     PERFORM set_config('enable_indexscan', 'off', true);
 
-    -- The records as they are loaded have their index from
-    -- benchmarks/measure_pg_kallen.sql. For the other two the table is
-    -- filled with every record cut down, and an index is built over it;
-    -- `length` and `suffix` are those of the two precisions above.
+    -- The records as loaded have their index already. For the other two
+    -- the table is filled with every record cut down and gets an index.
     FOR dataset IN
         SELECT d.data, d.source, d.index_name, d.length, d.suffix
         FROM (
@@ -319,17 +287,15 @@ BEGIN
         END IF;
 
         FOR searched IN SELECT * FROM query ORDER BY id LOOP
-            -- The value of the query is the parameter `$1`; the name of the
-            -- table is one of the two above.
+            -- The value of the query is the parameter `$1`.
             statement := format(
                 'SELECT count(*) FROM %I WHERE period %s $1',
                 dataset.source,
                 CASE searched.mode WHEN 'MustMatch' THEN '@@' ELSE '@~' END
             );
 
-            -- The plan, with what was read, as JSON: under the count stands
-            -- the reading of the table, and under that the reading of the
-            -- index. The script stops when the plan has another shape.
+            -- The plan as JSON: under the count stands the reading of the
+            -- table, and under that the reading of the index.
             EXECUTE 'EXPLAIN (ANALYZE, BUFFERS, FORMAT JSON) ' || statement
                 INTO plan USING searched.value;
             scan := plan -> 0 -> 'Plan' -> 'Plans' -> 0 -> 'Plans' -> 0;
@@ -348,8 +314,7 @@ BEGIN
                     || (extract(epoch FROM clock_timestamp() - began) * 1000)::double precision;
             END LOOP;
 
-            -- No table of this statement has a column with the name of a
-            -- variable of this block, so each name here is the variable.
+            -- Each name in the list is a variable of this block.
             INSERT INTO kernel_measurement (
                 data, relation, span, mode, found, index_pages, milliseconds
             )
@@ -373,9 +338,7 @@ BEGIN
 END
 $$;
 
--- Each query on each set of records, the two modes one under the other:
--- where `MustMatch` reads fewer pages of the index than `MayMatch`, the
--- kernel has left out a subtree that the hull did not.
+-- Each query on each set of records, the two modes one under the other.
 SELECT
     kernel_measurement.data,
     kernel_measurement.relation,

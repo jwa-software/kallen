@@ -3,32 +3,28 @@
 
 //! A GiST index over `kallen_interval` for the operators `@@` and `@~`.
 //!
-//! A page of the index holds keys of the third type, `kallen_key`: a
-//! [`Key`] of the core, a hull and a kernel, 64 bytes. On a leaf page the
-//! key of a row is [`index::leaf`] of its interval; further up a key is the
-//! [`index::union`] of the keys below it, so it covers every row below.
+//! A page of the index holds keys of the type `kallen_key`: a [`Key`] of
+//! the core, a hull and a kernel, 64 bytes. On a leaf page the key of a row
+//! is [`index::leaf`] of its interval; further up a key is the
+//! [`index::union`] of the keys below it.
 //!
 //! PostgreSQL owns the tree and calls seven functions of this module:
 //!
 //! * [`kallen_gist_compress`] makes the key of a row;
-//! * [`kallen_gist_fetch`] gives back the interval of a row from its key,
-//!   so that a search that asks for nothing but the indexed column reads
-//!   the index and not the table;
+//! * [`kallen_gist_fetch`] turns that key back into the interval, for an
+//!   index-only scan;
 //! * [`kallen_gist_union`] makes the key of a page;
-//! * [`kallen_gist_consistent`] says whether a search goes below a key,
-//!   which is [`index::is_consistent`] and the one function here on which
-//!   the rows that a search finds depend;
+//! * [`kallen_gist_consistent`] says whether a search goes below a key. It
+//!   is [`index::is_consistent`], and the only one of the seven that
+//!   decides which rows a search finds;
 //! * [`kallen_gist_same`] says whether a key changed;
 //! * [`kallen_gist_penalty`] and [`kallen_gist_picksplit`] choose where a
 //!   row goes and how a full page is divided. They decide the shape of the
-//!   tree and so its speed, never what a search finds: whatever they
-//!   choose, the keys are made by `union` and the search by `consistent`.
-//!   For that reason they are here and not in the core, which has their
-//!   two fellows with the proofs.
+//!   tree, so its speed, and never what a search finds.
 //!
 //! A search needs no second test of the rows it finds: on the key of one
-//! row `is_consistent` is the match itself, which the core's counterpart
-//! in `theories/Index.v` proves as `consistency.exactness`.
+//! row `is_consistent` is the match itself (`consistency.exactness` in
+//! `theories/Index.v`).
 
 use kallen_core::{Key, Mode, index, literal};
 use pgrx::pg_sys;
@@ -260,9 +256,8 @@ function_info!(pg_finfo_kallen_key_in);
 
 /// The input function of `kallen_key`: refuses.
 ///
-/// A key is made by the index from the rows below it; no user writes one.
-/// PostgreSQL asks every type for an input function, so this one exists
-/// and reports an error.
+/// No user writes a key: the index makes it. PostgreSQL asks every type
+/// for an input function, so this one exists and reports an error.
 ///
 /// * `_fcinfo` -- not read.
 ///
@@ -700,9 +695,8 @@ function_info!(pg_finfo_kallen_gist_same);
 
 /// Whether two keys are the same key.
 ///
-/// It compares the chronons, which says something about what is stored and
-/// nothing about time: whether two intervals are the same interval is the
-/// relation `equals`, and a key has no such relation.
+/// It compares the stored chronons. That says nothing about time: whether
+/// two intervals are the same is the relation `equals`.
 ///
 /// * `fcinfo` -- three arguments: two keys, and a place for the result.
 ///
@@ -922,22 +916,19 @@ mod tests {
         SET LOCAL enable_indexscan = on;
         SET LOCAL enable_bitmapscan = on";
 
-    /// Lets PostgreSQL read the table only through a scan of an index and
-    /// not through a bitmap, which always goes on to the table: a search
-    /// that asks for nothing but the indexed column is then a scan of the
-    /// index alone.
+    /// Lets PostgreSQL read the table only through a scan of an index, not
+    /// through a bitmap, which always goes on to the table.
     const WITH_INDEX_ONLY: &str = "
         SET LOCAL enable_seqscan = off;
         SET LOCAL enable_indexscan = on;
         SET LOCAL enable_bitmapscan = off";
 
-    /// The statement that names the intervals a search finds, with `@~` and
-    /// the relation `before`; the interval of the query is the parameter.
-    /// It asks for the indexed column and nothing else.
+    /// The statement that names the intervals a search finds; the interval
+    /// of the query is the parameter. It asks for the indexed column alone.
     ///
     /// The result is the number of rows, a colon, and a digest of the texts
-    /// of their intervals in order, so two results are equal when the same
-    /// intervals came back.
+    /// of their intervals, so two results are equal when the same intervals
+    /// came back.
     const INTERVALS_SELECT: &str = "
         SELECT count(*)::text || ':' || md5(coalesce(string_agg(x::text, ',' ORDER BY x::text), ''))
         FROM rows WHERE x @~ allen_before($1::kallen_interval)";
@@ -1033,9 +1024,9 @@ mod tests {
         assert!(plan.contains("rows_x"), "{plan}");
     }
 
-    /// A search that asks for the indexed column alone reads the index and
-    /// not the table: its plan is a scan of the index only. PostgreSQL
-    /// offers that plan only for an operator class with support function 9.
+    /// The plan of a search that asks for the indexed column alone is an
+    /// index-only scan, which PostgreSQL offers only for an operator class
+    /// with support function 9.
     #[pg_test]
     fn a_search_for_the_interval_alone_reads_the_index_only() {
         fill_rows();

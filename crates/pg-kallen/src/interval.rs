@@ -3,10 +3,9 @@
 
 //! The type `kallen_interval` of SQL: an interval of the core in 32 bytes.
 //!
-//! [`Stored`] is what PostgreSQL keeps, [`stored`] and [`interval`] go
-//! between it and an [`Interval`], and [`interval_argument`] reads one from
-//! a call. [`kallen_interval_in`] and [`kallen_interval_out`] are the input
-//! and the output function of the type, on the literal of the core. pgrx
+//! [`Stored`] is what PostgreSQL keeps; [`stored`] and [`interval`] go
+//! between it and an [`Interval`]. [`kallen_interval_in`] and
+//! [`kallen_interval_out`] read and write the literal of the core. pgrx
 //! derives only types of variable length, so the type is declared by hand
 //! in the `extension_sql!` block at the end.
 
@@ -250,9 +249,7 @@ mod tests {
     /// The text that PostgreSQL gives back for a literal.
     ///
     /// * `literal` -- cast to `kallen_interval` and back to `text`. It is a
-    ///   parameter of the statement and never part of its text, as every
-    ///   value in these tests is: a value put into the text of a statement
-    ///   can change the statement.
+    ///   parameter of the statement, never part of its text.
     ///
     /// * Returns what the output function wrote.
     fn text(literal: &str) -> String {

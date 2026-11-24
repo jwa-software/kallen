@@ -5,10 +5,16 @@
 -- database that `make load` filled. `make measure` runs it.
 --
 -- It builds the index, and then runs a list of queries, each a relation of
--- Allen, a mode, and an interval to search with. Every query is run in two
--- ways, through the index and by reading every row, and the time of each
--- way is taken. The two ways must find the same number of rows; the script
--- stops when they do not.
+-- Allen, a mode, and an interval to search with. Every query is run in
+-- three ways, and the time of each is taken:
+--
+-- - `index only`: through the index alone, which is enough for a count;
+-- - `index and table`: through the index and then the table, as a query
+--   has to go that returns another column of a row;
+-- - `every row`: with no index.
+--
+-- The three must find the same number of rows; the script stops when they
+-- do not.
 --
 -- What it prints at the end it also writes into
 -- benchmarks/results/pg_kallen.csv; the path is relative to the root of the
@@ -194,13 +200,14 @@ DECLARE
     scan text;
     line text;
     names_index boolean;
+    skips_table boolean;
     found bigint;
     began timestamptz;
     times double precision[];
 BEGIN
-    -- One process runs a query in either way. Without this the planner
+    -- One process runs a query in every way. Without this the planner
     -- reads every row with several processes at once and uses the index
-    -- with one, and the two times could not be compared.
+    -- with one, and the times could not be compared.
     PERFORM set_config('max_parallel_workers_per_gather', '0', true);
 
     FOR searched IN SELECT * FROM query ORDER BY id LOOP
@@ -211,28 +218,35 @@ BEGIN
             ELSE 'SELECT count(*) FROM clinical_event WHERE period @~ $1'
         END;
 
-        FOREACH scan IN ARRAY ARRAY['index', 'every row'] LOOP
-            -- The planner is not asked which way is cheaper: each way is
-            -- forbidden in turn, so that both are measured for every
-            -- query.
-            IF scan = 'index' THEN
-                PERFORM set_config('enable_seqscan', 'off', true);
-                PERFORM set_config('enable_indexscan', 'on', true);
-                PERFORM set_config('enable_bitmapscan', 'on', true);
-            ELSE
+        FOREACH scan IN ARRAY ARRAY['index only', 'index and table', 'every row'] LOOP
+            -- The planner is not asked which way is cheaper: the settings
+            -- leave it one way, so that each is measured for every query.
+            IF scan = 'every row' THEN
                 PERFORM set_config('enable_seqscan', 'on', true);
                 PERFORM set_config('enable_indexscan', 'off', true);
                 PERFORM set_config('enable_bitmapscan', 'off', true);
+                PERFORM set_config('enable_indexonlyscan', 'off', true);
+            ELSE
+                PERFORM set_config('enable_seqscan', 'off', true);
+                PERFORM set_config('enable_indexscan', 'on', true);
+                PERFORM set_config('enable_bitmapscan', 'on', true);
+                PERFORM set_config(
+                    'enable_indexonlyscan',
+                    CASE scan WHEN 'index only' THEN 'on' ELSE 'off' END,
+                    true
+                );
             END IF;
 
             -- The plan is read before the time is taken: a time is worth
             -- nothing when the way that was asked for was not the way that
             -- was taken.
             names_index := false;
+            skips_table := false;
             FOR line IN EXECUTE 'EXPLAIN ' || statement USING searched.value LOOP
                 names_index := names_index OR position('clinical_event_period' IN line) > 0;
+                skips_table := skips_table OR position('Index Only Scan' IN line) > 0;
             END LOOP;
-            IF names_index <> (scan = 'index') THEN
+            IF names_index <> (scan <> 'every row') OR skips_table <> (scan = 'index only') THEN
                 RAISE EXCEPTION 'query %: the plan for "%" does not read the table that way',
                     searched.id, scan;
             END IF;
@@ -265,27 +279,29 @@ BEGIN
         GROUP BY pg_kallen_measurement.query
         HAVING min(pg_kallen_measurement.found) <> max(pg_kallen_measurement.found)
     ) THEN
-        RAISE EXCEPTION 'the index and the reading of every row found different rows';
+        RAISE EXCEPTION 'the three ways of reading found different rows';
     END IF;
 END
 $$;
 
--- Each query with the rows found, the two times in milliseconds, and how
--- many times faster the index is. A time has three places after the point:
--- the clock of the server counts microseconds.
+-- Each query with the rows found and the three times in milliseconds. A
+-- time has three places after the point: the clock of the server counts
+-- microseconds.
 SELECT
     query.relation,
     query.mode,
     query.span,
-    by_index.found,
+    every_row.found,
     round(every_row.milliseconds::numeric, 3) AS every_row_ms,
-    round(by_index.milliseconds::numeric, 3) AS index_ms,
-    round((every_row.milliseconds / by_index.milliseconds)::numeric, 1) AS times_faster
+    round(index_only.milliseconds::numeric, 3) AS index_only_ms,
+    round(index_and_table.milliseconds::numeric, 3) AS index_and_table_ms
 FROM query
-JOIN pg_kallen_measurement AS by_index
-    ON by_index.query = query.id AND by_index.scan = 'index'
 JOIN pg_kallen_measurement AS every_row
     ON every_row.query = query.id AND every_row.scan = 'every row'
+JOIN pg_kallen_measurement AS index_only
+    ON index_only.query = query.id AND index_only.scan = 'index only'
+JOIN pg_kallen_measurement AS index_and_table
+    ON index_and_table.query = query.id AND index_and_table.scan = 'index and table'
 ORDER BY query.id;
 
 -- The statement above once more, since the buffer of psql is empty, with

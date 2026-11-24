@@ -135,7 +135,7 @@ Run the targets in this order.
 **`make measure`**
 
 - It measures the build that is installed. `make test` installs a build of its own, so run `make install` again after it.
-- First, each query runs through the GiST index and by reading every row. The script stops when the two ways find different rows.
+- First, each query runs in three ways: through the GiST index alone, which is enough for a count; through the index and then the table, as a query has to go that returns another column; and by reading every row. The script stops when the three find different rows.
 - Then the same queries run on a `tstzrange` of PostgreSQL with its own GiST index. The output says how many of the rows that the range finds `MustMatch` does not find, and how many rows of `MayMatch` the range leaves out.
 - Then the same queries run without the extension: once with comparisons written into the statement, and once with a function of PL/pgSQL. The script stops when either finds other rows than the extension.
 - Last, the times of a share of the records are cut down to the day or to the month, and each query runs on what is left. The output says how many rows a `tstzrange` then finds or misses wrongly, against the times as they were. The script stops when `MustMatch` finds a row that is not in the relation for those times, or when `MayMatch` misses one that is.
@@ -148,8 +148,8 @@ Run the targets in this order.
 
 | File | Content |
 |:---|:---|
-| `pg_kallen.csv` | Each query through the index and by reading every row: the rows found and the two times. |
-| `tstzrange.csv` | Each query on `kallen_interval` and on `tstzrange`: the rows found and the two times. |
+| `pg_kallen.csv` | Each query through the index alone, through the index and the table, and by reading every row: the rows found and the three times. |
+| `tstzrange.csv` | Each query on `kallen_interval` and on `tstzrange`: the rows found, and the times of both through the index alone and through the index and the table. |
 | `baselines.csv` | Each query with the extension, with comparisons in the statement, and with the function of PL/pgSQL: the rows found and the times. |
 | `truncation.csv` | Each query on times cut down to the day or the month: the rows for which the relation holds, the rows that `tstzrange` finds or misses wrongly, and the rows that `MustMatch` and `MayMatch` find. |
 | `kernel.csv` | Each query in each mode, on the records as loaded and with all times cut down: the rows found, the pages of the index that were read, and the time. `MustMatch` uses the kernel of a key and `MayMatch` does not, so the two lines of a query show what the kernel saves. |

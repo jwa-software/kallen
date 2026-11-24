@@ -157,15 +157,19 @@ END;
 
 ALTER TABLE tstzrange_query ALTER COLUMN condition SET NOT NULL;
 
--- One row for a query: the rows found through the index and the time of
--- the middle one of the runs; the rows found that `MustMatch` does not
--- find; and the rows that `MayMatch` finds and the range does not.
+-- One row for a query and a way through the index, `index only` or `index
+-- and table` as in benchmarks/measure_pg_kallen.sql: the rows found and the
+-- time of the middle one of the runs; the rows found that `MustMatch` does
+-- not find; and the rows that `MayMatch` finds and the range does not. The
+-- last two are the same in both rows of a query.
 CREATE TABLE tstzrange_measurement (
-    query integer PRIMARY KEY REFERENCES tstzrange_query,
+    query integer NOT NULL REFERENCES tstzrange_query,
+    scan text NOT NULL,
     found bigint NOT NULL,
     milliseconds double precision NOT NULL,
     found_outside_must_match bigint NOT NULL,
-    may_match_left_out bigint NOT NULL
+    may_match_left_out bigint NOT NULL,
+    PRIMARY KEY (query, scan)
 );
 
 DO $$
@@ -180,8 +184,10 @@ DECLARE
     asked kallen_query;
     condition text;
     statement text;
+    scan text;
     line text;
     names_index boolean;
+    skips_table boolean;
     found bigint;
     found_outside_must_match bigint;
     may_match_left_out bigint;
@@ -210,25 +216,6 @@ BEGIN
         -- the query and `$2` the chronon.
         condition := searched.condition;
         statement := 'SELECT count(*) FROM clinical_event WHERE ' || condition;
-
-        -- The plan is read before the time is taken, as in
-        -- benchmarks/measure_pg_kallen.sql.
-        names_index := false;
-        FOR line IN EXECUTE 'EXPLAIN ' || statement USING searched.value, chronon LOOP
-            names_index := names_index OR position('clinical_event_time_range' IN line) > 0;
-        END LOOP;
-        IF NOT names_index THEN
-            RAISE EXCEPTION 'query %: the plan does not read the table through the index',
-                searched.id;
-        END IF;
-
-        times := '{}';
-        FOR run IN 1..run_count LOOP
-            began := clock_timestamp();
-            EXECUTE statement INTO found USING searched.value, chronon;
-            times := times
-                || (extract(epoch FROM clock_timestamp() - began) * 1000)::double precision;
-        END LOOP;
 
         -- A row whose period is in the relation `equals` with itself has
         -- two ends that are known to the chronon. On such a row nothing is
@@ -266,57 +253,95 @@ BEGIN
             || ' AND (' || condition || ') IS NOT TRUE'
             INTO may_match_left_out USING searched.value, chronon, asked;
 
-        -- No table of this statement has a column with the name of a
-        -- variable of this block, so each name here is the variable.
-        INSERT INTO tstzrange_measurement (
-            query, found, milliseconds, found_outside_must_match, may_match_left_out
-        )
-        SELECT
-            searched.id,
-            found,
-            sorted.milliseconds,
-            found_outside_must_match,
-            may_match_left_out
-        FROM (
-            SELECT t.milliseconds
-            FROM unnest(times) AS t (milliseconds)
-            ORDER BY t.milliseconds
-            OFFSET run_count / 2
-            LIMIT 1
-        ) AS sorted;
+        FOREACH scan IN ARRAY ARRAY['index only', 'index and table'] LOOP
+            PERFORM set_config(
+                'enable_indexonlyscan',
+                CASE scan WHEN 'index only' THEN 'on' ELSE 'off' END,
+                true
+            );
+
+            -- The plan is read before the time is taken, as in
+            -- benchmarks/measure_pg_kallen.sql.
+            names_index := false;
+            skips_table := false;
+            FOR line IN EXECUTE 'EXPLAIN ' || statement USING searched.value, chronon LOOP
+                names_index := names_index OR position('clinical_event_time_range' IN line) > 0;
+                skips_table := skips_table OR position('Index Only Scan' IN line) > 0;
+            END LOOP;
+            IF NOT names_index OR skips_table <> (scan = 'index only') THEN
+                RAISE EXCEPTION 'query %: the plan for "%" does not read the table that way',
+                    searched.id, scan;
+            END IF;
+
+            times := '{}';
+            FOR run IN 1..run_count LOOP
+                began := clock_timestamp();
+                EXECUTE statement INTO found USING searched.value, chronon;
+                times := times
+                    || (extract(epoch FROM clock_timestamp() - began) * 1000)::double precision;
+            END LOOP;
+
+            -- No table of this statement has a column with the name of a
+            -- variable of this block, so each name here is the variable.
+            INSERT INTO tstzrange_measurement (
+                query, scan, found, milliseconds, found_outside_must_match, may_match_left_out
+            )
+            SELECT
+                searched.id,
+                scan,
+                found,
+                sorted.milliseconds,
+                found_outside_must_match,
+                may_match_left_out
+            FROM (
+                SELECT t.milliseconds
+                FROM unnest(times) AS t (milliseconds)
+                ORDER BY t.milliseconds
+                OFFSET run_count / 2
+                LIMIT 1
+            ) AS sorted;
+        END LOOP;
     END LOOP;
 END
 $$;
 
 -- Each query with the rows that the three ways find, the rows of the range
 -- that `MustMatch` does not find, the rows of `MayMatch` that the range
--- leaves out, and the two times through an index in milliseconds. The time
--- of `kallen_interval` is that of `MustMatch`.
+-- leaves out, and four times in milliseconds: both types through the index
+-- alone, and both through the index and the table. The times of
+-- `kallen_interval` are those of `MustMatch`.
 SELECT
     tstzrange_query.relation,
     tstzrange_query.span,
     must_match.found AS must_match,
-    tstzrange_measurement.found AS tstzrange,
+    range_index_only.found AS tstzrange,
     may_match.found AS may_match,
-    tstzrange_measurement.found_outside_must_match,
-    tstzrange_measurement.may_match_left_out,
-    round(must_match.milliseconds::numeric, 3) AS pg_kallen_ms,
-    round(tstzrange_measurement.milliseconds::numeric, 3) AS tstzrange_ms
+    range_index_only.found_outside_must_match,
+    range_index_only.may_match_left_out,
+    round(must_match.milliseconds::numeric, 3) AS pg_kallen_index_only_ms,
+    round(range_index_only.milliseconds::numeric, 3) AS tstzrange_index_only_ms,
+    round(must_match_with_table.milliseconds::numeric, 3) AS pg_kallen_index_and_table_ms,
+    round(range_with_table.milliseconds::numeric, 3) AS tstzrange_index_and_table_ms
 FROM tstzrange_query
-JOIN tstzrange_measurement
-    ON tstzrange_measurement.query = tstzrange_query.id
+JOIN tstzrange_measurement AS range_index_only
+    ON range_index_only.query = tstzrange_query.id AND range_index_only.scan = 'index only'
+JOIN tstzrange_measurement AS range_with_table
+    ON range_with_table.query = tstzrange_query.id AND range_with_table.scan = 'index and table'
 JOIN query AS must_match_query
     ON must_match_query.relation = tstzrange_query.relation
     AND must_match_query.span = tstzrange_query.span
     AND must_match_query.mode = 'MustMatch'
 JOIN pg_kallen_measurement AS must_match
-    ON must_match.query = must_match_query.id AND must_match.scan = 'index'
+    ON must_match.query = must_match_query.id AND must_match.scan = 'index only'
+JOIN pg_kallen_measurement AS must_match_with_table
+    ON must_match_with_table.query = must_match_query.id
+    AND must_match_with_table.scan = 'index and table'
 JOIN query AS may_match_query
     ON may_match_query.relation = tstzrange_query.relation
     AND may_match_query.span = tstzrange_query.span
     AND may_match_query.mode = 'MayMatch'
 JOIN pg_kallen_measurement AS may_match
-    ON may_match.query = may_match_query.id AND may_match.scan = 'index'
+    ON may_match.query = may_match_query.id AND may_match.scan = 'index only'
 ORDER BY tstzrange_query.id;
 
 -- The statement above once more, since the buffer of psql is empty, with

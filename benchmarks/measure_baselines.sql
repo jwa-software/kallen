@@ -280,23 +280,27 @@ BEGIN
 END
 $$;
 
--- Each query with the rows found and four times in milliseconds: the
--- extension reading every row, the extension through its index, the
--- comparisons in the statement, and the function of PL/pgSQL.
+-- Each query with the rows found and five times in milliseconds: the
+-- extension reading every row, through its index alone, and through its
+-- index and the table; the comparisons in the statement; and the function
+-- of PL/pgSQL.
 SELECT
     query.relation,
     query.mode,
     query.span,
-    by_index.found,
+    every_row.found,
     round(every_row.milliseconds::numeric, 3) AS pg_kallen_every_row_ms,
-    round(by_index.milliseconds::numeric, 3) AS pg_kallen_index_ms,
+    round(index_only.milliseconds::numeric, 3) AS pg_kallen_index_only_ms,
+    round(index_and_table.milliseconds::numeric, 3) AS pg_kallen_index_and_table_ms,
     round(sql_case.milliseconds::numeric, 3) AS sql_case_ms,
     round(plpgsql.milliseconds::numeric, 3) AS plpgsql_ms
 FROM query
-JOIN pg_kallen_measurement AS by_index
-    ON by_index.query = query.id AND by_index.scan = 'index'
 JOIN pg_kallen_measurement AS every_row
     ON every_row.query = query.id AND every_row.scan = 'every row'
+JOIN pg_kallen_measurement AS index_only
+    ON index_only.query = query.id AND index_only.scan = 'index only'
+JOIN pg_kallen_measurement AS index_and_table
+    ON index_and_table.query = query.id AND index_and_table.scan = 'index and table'
 JOIN baseline_measurement AS sql_case
     ON sql_case.query = query.id AND sql_case.baseline = 'sql case'
 JOIN baseline_measurement AS plpgsql

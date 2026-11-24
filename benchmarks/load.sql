@@ -1,14 +1,11 @@
 -- SPDX-FileCopyrightText: Junzhe Wang <research@junzhewang.de>
 -- SPDX-License-Identifier: MIT
 
--- Loads the patients that `make data` wrote into the database that psql is
--- connected to. `make load` runs it, from the root of the repository: the
--- paths of the four files are relative to that directory.
+-- Loads the patients that `make data` wrote. `make load` runs it from the
+-- root of the repository, to which the paths of the four files are relative.
 --
--- A file of Synthea goes into a table of its own first, column for column
--- and every column as text, so that nothing is read into a type before the
--- whole file is in. The four tables are then put into one, `clinical_event`, where a
--- start and a stop become a `kallen_interval`.
+-- Each file of Synthea goes into a table of its own, every column as text.
+-- The four tables then become one, `clinical_event`.
 --
 -- The script can be run again: it removes what it made before.
 
@@ -23,13 +20,9 @@ DROP TABLE IF EXISTS synthea_conditions;
 DROP TABLE IF EXISTS synthea_medications;
 DROP TABLE IF EXISTS synthea_procedures;
 
--- The functions and the types are those of the library that is installed
--- now, not those of an earlier one that the database may still describe.
---
--- `CASCADE`, because a table that this script did not make can have a
--- column of one of the types, and the extension is not dropped while such a
--- column is there: the table of queries that benchmarks/measure_pg_kallen.sql
--- makes has one. Such a table loses that column and stays.
+-- The types are those of the library that is installed now. `CASCADE`,
+-- because the tables of the measurement scripts have columns of those types
+-- and would stop the drop; such a table loses the column and stays.
 DROP EXTENSION IF EXISTS pg_kallen CASCADE;
 CREATE EXTENSION pg_kallen;
 
@@ -98,36 +91,22 @@ CREATE TABLE synthea_procedures (
 \copy synthea_medications FROM 'benchmarks/data/csv/medications.csv' WITH (FORMAT csv, HEADER true)
 \copy synthea_procedures FROM 'benchmarks/data/csv/procedures.csv' WITH (FORMAT csv, HEADER true)
 
--- One row for each line of the four files, but for the lines that stop
--- before they start. Synthea writes a few such lines, nearly all of them
--- medications; no interval has those two ends, so they stay in the table of
--- their file and are counted at the end.
+-- One row for each line of the four files. A line that stops before it
+-- starts has no interval; it is left out and counted at the end.
 --
--- `start_text` and `stop_text` are the two times as Synthea wrote them: a
--- date-time to the second for an encounter, a medication and a procedure, a
--- date for a condition. `stop_text` is null for what has not ended.
--- `start_time` and `stop_time` are the same two read as points of time, the
--- first second or the first day of what is written. `period` reads a
--- date-time as that exact time and a date as the whole day, and an end that
--- is not there is `infinity`.
---
--- The second is the finest unit that Synthea writes, so a date-time of its
--- files says all that the source can say. Read as it is written it would be
--- a second of unknown position, and two records of the same second would
--- not be known to start together. It is therefore read with a fraction of
--- six zeros, which names one microsecond. A date has no `Z` and is left as
--- it is.
---
--- `time_range` is the same record as a range of PostgreSQL, from
--- `start_time` to `stop_time` with both ends in it, and with no upper end
--- for what has not ended. An end of such a range is one point of time, so a
--- date is here the first microsecond of its day and no more. It is the
--- column that benchmarks/measure_tstzrange.sql compares `period` with.
---
--- `lower_earliest`, `lower_latest`, `upper_earliest` and `upper_latest` are
--- the four chronons of `period` as plain numbers, for the baselines of
--- benchmarks/measure_baselines.sql, which compute without the extension.
--- An infinity is the number that the extension itself keeps for it.
+-- * `start_text`, `stop_text` -- the two times as Synthea wrote them: to the
+--   second, or a date for a condition. `stop_text` is null for what has not
+--   ended.
+-- * `start_time`, `stop_time` -- the same as points of time: that second,
+--   or the first microsecond of the day.
+-- * `period` -- a date-time as that exact time, a date as the whole day, a
+--   missing end as `infinity`. The second is the finest unit that Synthea
+--   writes, so a date-time gets a fraction of six zeros and is one chronon.
+--   Read as it is written, it would be a second of unknown position.
+-- * `time_range` -- the same as a range of PostgreSQL. An end of a range is
+--   one point of time, so a date is the first microsecond of its day.
+-- * `lower_earliest` to `upper_latest` -- the four chronons of `period` as
+--   numbers, for the baselines that compute without the extension.
 CREATE TABLE clinical_event (
     id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
     patient uuid NOT NULL,
@@ -145,12 +124,10 @@ CREATE TABLE clinical_event (
     upper_latest bigint NOT NULL
 );
 
--- The rows are put in in one fixed order, so that a row has the same `id`
--- in every database that is loaded from the same files.
---
--- The statement is in three steps, from the inside out: `line` is a line of
--- one of the four files; `read` adds its period; `written` adds the four
--- chronons of that period.
+-- The rows go in in one fixed order, so that a row has the same `id` in
+-- every database that is loaded from the same files. From the inside out:
+-- `line` is a line of a file, `read` adds its period, `written` adds the
+-- four chronons of that period.
 INSERT INTO clinical_event (
     patient, kind, code, start_text, stop_text, start_time, stop_time, period, time_range,
     lower_earliest, lower_latest, upper_earliest, upper_latest
@@ -166,8 +143,7 @@ SELECT
     written.period,
     -- A null for the upper end makes a range with no upper end.
     tstzrange(written.start_text::timestamptz, written.stop_text::timestamptz, '[]'),
-    -- An instant that is one chronon is written as that one number, so the
-    -- second number of an end is missing and is the first.
+    -- An end that is one chronon is written as one number, not as two.
     written.chronons[1]::bigint,
     coalesce(written.chronons[2], written.chronons[1])::bigint,
     written.chronons[3]::bigint,
@@ -175,12 +151,10 @@ SELECT
 FROM (
     SELECT
         read.*,
-        -- The text of a period is `[1..3, 5..7]`, `[1, 5]` or a mix of the
-        -- two forms, with `infinity` for an end that is not there. The
-        -- chronons are taken from that text, so that they are what the
-        -- extension read and not a second reading of the dates. The number
-        -- is that of `POSITIVE_INFINITY_VALUE` in the core. A text of
-        -- another form gives a null here, which the table refuses.
+        -- The chronons are taken from the text of the period, `[1..3, 5..7]`
+        -- or `[1, 5]`, so that they are what the extension read. `infinity`
+        -- becomes the number that the core keeps for it. A text of another
+        -- form gives a null, which the table refuses.
         regexp_match(
             replace(read.period::text, 'infinity', '4000000000000000000'),
             '^\[(-?\d+)(?:\.\.(-?\d+))?, (-?\d+)(?:\.\.(-?\d+))?\]$'
@@ -213,8 +187,7 @@ FROM (
             SELECT patient, 'procedure', code, start, nullif(stop, '')
             FROM synthea_procedures
         ) AS line
-        -- The two texts of a line have one form, a date or a date-time at
-        -- UTC with every field at its full width, so their order as texts
+        -- Both texts have full-width fields at UTC, so their order as texts
         -- is their order in time.
         WHERE line.stop_text IS NULL OR line.start_text <= line.stop_text
     ) AS read

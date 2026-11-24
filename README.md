@@ -107,8 +107,10 @@ Run the targets in this order.
 |:---|:---|
 | `make data` | Generates synthetic patients with [Synthea](https://github.com/synthetichealth/synthea) 4.0.0, as CSV files in `benchmarks/data/csv/`. |
 | `make install` | Builds the extension for release and installs it into the PostgreSQL 18 of `cargo-pgrx`. |
+| `make tune` | Sets the size of the buffers of that PostgreSQL and starts it again. |
 | `make load` | Starts that server and loads the patients into the database `kallen_benchmark`. |
 | `make measure` | Builds the indexes, times a list of queries in several ways, and writes the results. |
+| `make snapshot` | Copies those results into `paper/data/`. |
 | `make cql-suite` | Runs the interval cases of the CQL test suite against the core and counts how many have the result that the suite expects. It needs none of the targets above. |
 
 **`make data`**
@@ -116,6 +118,13 @@ Run the targets in this order.
 - The jar of Synthea, 200 MB, is downloaded once into `benchmarks/tools/` and checked against its SHA-256. Neither that directory nor `benchmarks/data/` is tracked.
 - The seed, the dates and the number of threads are fixed, so the same command writes the same files byte for byte.
 - `make data POPULATION=200` sets the number of living patients. It is 1000 by default.
+
+**`make tune`**
+
+- PostgreSQL starts with 128 MB of buffers, which is less than the table of the records and less than its index. A query then pays for pages that go in and out of the buffers.
+- The target sets `shared_buffers` to 1 GB and starts the server again. `make tune SHARED_BUFFERS=4GB` sets another size.
+- It changes nothing when the size is more than half of the memory that is available at that moment: buffers that do not fit make the machine swap, and a time that is measured then says nothing.
+- The setting stays for every later start of that server.
 
 **`make load`**
 
@@ -126,7 +135,7 @@ Run the targets in this order.
 **`make measure`**
 
 - It measures the build that is installed. `make test` installs a build of its own, so run `make install` again after it.
-- First, each query runs through the GiST index and by reading every row. The script stops when the two ways find different rows.
+- First, each query runs in three ways: through the GiST index alone, which is enough for a count; through the index and then the table, as a query has to go that returns another column; and by reading every row. The script stops when the three find different rows.
 - Then the same queries run on a `tstzrange` of PostgreSQL with its own GiST index. The output says how many of the rows that the range finds `MustMatch` does not find, and how many rows of `MayMatch` the range leaves out.
 - Then the same queries run without the extension: once with comparisons written into the statement, and once with a function of PL/pgSQL. The script stops when either finds other rows than the extension.
 - Last, the times of a share of the records are cut down to the day or to the month, and each query runs on what is left. The output says how many rows a `tstzrange` then finds or misses wrongly, against the times as they were. The script stops when `MustMatch` finds a row that is not in the relation for those times, or when `MayMatch` misses one that is.
@@ -135,12 +144,15 @@ Run the targets in this order.
 
 `make measure` writes what it prints into `benchmarks/results/`, which is not tracked. Every run writes the files anew.
 
+`make snapshot` copies the files into `paper/data/`, which is tracked. The files there are one measurement that is kept, with the machine, the versions and the commands that it was taken with, and they change only when that target is run.
+
 | File | Content |
 |:---|:---|
-| `pg_kallen.csv` | Each query through the index and by reading every row: the rows found and the two times. |
-| `tstzrange.csv` | Each query on `kallen_interval` and on `tstzrange`: the rows found and the two times. |
+| `pg_kallen.csv` | Each query through the index alone, through the index and the table, and by reading every row: the rows found and the three times. |
+| `tstzrange.csv` | Each query on `kallen_interval` and on `tstzrange`: the rows found, and the times of both through the index alone and through the index and the table. |
 | `baselines.csv` | Each query with the extension, with comparisons in the statement, and with the function of PL/pgSQL: the rows found and the times. |
 | `truncation.csv` | Each query on times cut down to the day or the month: the rows for which the relation holds, the rows that `tstzrange` finds or misses wrongly, and the rows that `MustMatch` and `MayMatch` find. |
+| `kernel.csv` | Each query in each mode, on the records as loaded and with all times cut down: the rows found, the pages of the index that were read, and the time. `MustMatch` uses the kernel of a key and `MayMatch` does not, so the two lines of a query show what the kernel saves. |
 | `index_build.csv` | The time to build each index, and its size. |
 | `environment.csv` | The time of the run, the machine, the versions, the commit, the size of the data, and the commands that take the measurement again. |
 

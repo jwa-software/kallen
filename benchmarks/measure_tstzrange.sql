@@ -1,32 +1,20 @@
 -- SPDX-FileCopyrightText: Junzhe Wang <research@junzhewang.de>
 -- SPDX-License-Identifier: MIT
 
--- The queries of benchmarks/measure_pg_kallen.sql once more, with the range
--- type of PostgreSQL in the place of `kallen_interval`: the column
--- `clinical_event (time_range)`, a `tstzrange`, under the GiST index that
--- PostgreSQL has for it. `make measure` runs this script after that one,
--- and it reads the tables `query` and `pg_kallen_measurement` that that one
--- made.
+-- Times the queries of benchmarks/measure_pg_kallen.sql on a `tstzrange` of
+-- PostgreSQL, the column `clinical_event (time_range)`, under its own GiST
+-- index. `make measure` runs it second; it reads the tables `query` and
+-- `pg_kallen_measurement`.
 --
--- An end of a `tstzrange` is one point of time. Where a record is written
--- to the day, `time_range` has the first microsecond of that day, and a
--- query is then decided on a time that the record does not state. That
--- time is one of those that the record allows, so what the range finds is
--- what holds for one choice of the true times. `MustMatch` finds the rows
--- that are in the relation for every choice and `MayMatch` those that are
--- in it for some, so the rows of the range lie between the two: it finds
--- every row of `MustMatch` and no row outside `MayMatch`. The script stops
--- when that does not hold, and it counts how far the range is from either
--- side: the rows that it gives with nothing to tell them from the rows
--- that hold for every choice, and the rows that can be in the relation and
--- that it does not give.
+-- An end of a `tstzrange` is one point of time. For a record written to the
+-- day it is the first microsecond of that day, which is one of the times
+-- that the record allows. So the rows that the range finds lie between
+-- those of the two modes: every row of `MustMatch`, and no row outside
+-- `MayMatch`. The script stops when that does not hold, and it counts how
+-- far the range is from either side.
 --
--- What it prints at the end it also writes into
--- benchmarks/results/tstzrange.csv, and the two indexes into
--- benchmarks/results/index_build.csv; the paths are relative to the root of the
--- repository, from where `make measure` runs the script.
---
--- The script can be run again: it removes what it made before.
+-- It writes its results into benchmarks/results/tstzrange.csv and
+-- benchmarks/results/index_build.csv, and it can be run again.
 
 \set ON_ERROR_STOP on
 
@@ -35,8 +23,7 @@ DROP TABLE IF EXISTS tstzrange_query;
 DROP INDEX IF EXISTS clinical_event_time_range;
 DELETE FROM index_build WHERE index_build.name = 'clinical_event_time_range';
 
--- The time to build the index and its size, taken and stored as
--- benchmarks/measure_pg_kallen.sql does for its index.
+-- The time to build the index, and its size.
 DO $$
 DECLARE
     began timestamptz;
@@ -60,12 +47,12 @@ SELECT
 FROM index_build
 WHERE index_build.name = 'clinical_event_time_range';
 
--- The queries: the relations and the spans of benchmarks/measure_pg_kallen.sql,
--- under the same names, by which a query here finds its two queries there.
--- `value` is the span as a range, from its first microsecond to its last.
--- `condition` is the relation in the operators of a range, as the text
--- that follows `WHERE` in a statement; it is set after the rows are in, and
--- benchmarks/measure_truncation.sql reads it too.
+-- The queries, under the names of benchmarks/measure_pg_kallen.sql, by
+-- which a query here finds its two queries there.
+--
+-- * `value` -- the span as a range.
+-- * `condition` -- the relation in the operators of a range: the text that
+--   follows `WHERE`. benchmarks/measure_truncation.sql reads it too.
 CREATE TABLE tstzrange_query (
     id integer GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
     relation text NOT NULL,
@@ -111,7 +98,7 @@ FROM
 ORDER BY relation.place, span.place;
 
 -- The queries whose interval is the period of an encounter: the range is
--- `time_range` of the row that benchmarks/measure_pg_kallen.sql chose.
+-- `time_range` of that row.
 INSERT INTO tstzrange_query (relation, span, value)
 SELECT query.relation, query.span, clinical_event.time_range
 FROM query
@@ -119,22 +106,20 @@ JOIN clinical_event ON clinical_event.id = query.encounter
 WHERE query.mode = 'MustMatch'
 ORDER BY query.id;
 
--- The relation in the operators of a range. In a statement `$1` is the
--- range of the query and `$2` the step from a point of time to the next
--- one; neither is part of the text, and the column is `time_range`.
+-- Each relation in the operators of a range. `$1` is the range of the
+-- query and `$2` one microsecond.
 --
--- The first operator of each line is one that the index serves. It is
+-- The first operator of a line is the one that the index serves. It is
 -- wider than the relation of Allen: `<<` also holds for two intervals that
 -- meet, and `<@`, `&&` and `@>` also hold when an end is shared. The
--- comparisons of the ends that follow leave the one relation, as
--- `allen::classification` of the core states it. A range with no upper end
--- has a null for `upper`, which makes a comparison null and the row not
--- found; that is right where the upper end has to be the smaller one, and
--- `contains` asks `upper_inf` for the case where it has to be the greater.
--- `=` of two ranges is the relation `equals` as it stands.
+-- comparisons of the ends after it leave the one relation.
 --
--- A relation that has no line here keeps a null, and the statement after
--- this one then stops the script.
+-- `upper` of a range with no upper end is null, so such a row is not found
+-- where its upper end has to be the smaller one; `contains` asks
+-- `upper_inf` for the case where it has to be the greater.
+--
+-- A relation with no line here keeps a null, and `SET NOT NULL` below then
+-- stops the script.
 UPDATE tstzrange_query
 SET condition = CASE tstzrange_query.relation
     WHEN 'starts' THEN
@@ -157,31 +142,40 @@ END;
 
 ALTER TABLE tstzrange_query ALTER COLUMN condition SET NOT NULL;
 
--- One row for a query: the rows found through the index and the time of
--- the middle one of the runs; the rows found that `MustMatch` does not
--- find; and the rows that `MayMatch` finds and the range does not.
+-- One row for a query and a way through the index.
+--
+-- * `scan` -- `index only` or `index and table`.
+-- * `found`, `milliseconds` -- the rows found, and the middle time of the
+--   runs.
+-- * `found_outside_must_match` -- the rows found that `MustMatch` does not
+--   find.
+-- * `may_match_left_out` -- the rows of `MayMatch` that the range does not
+--   find.
 CREATE TABLE tstzrange_measurement (
-    query integer PRIMARY KEY REFERENCES tstzrange_query,
+    query integer NOT NULL REFERENCES tstzrange_query,
+    scan text NOT NULL,
     found bigint NOT NULL,
     milliseconds double precision NOT NULL,
     found_outside_must_match bigint NOT NULL,
-    may_match_left_out bigint NOT NULL
+    may_match_left_out bigint NOT NULL,
+    PRIMARY KEY (query, scan)
 );
 
 DO $$
 DECLARE
     -- How often a query is run; odd, so that one run is the middle one.
     run_count CONSTANT integer := 5;
-    -- The step from a point of time to the next one. A relation of Allen
-    -- is stated on intervals of such points: one interval is before
+    -- The step from one point of time to the next: an interval is before
     -- another when a point lies between them, and meets it when none does.
     chronon CONSTANT interval := interval '1 microsecond';
     searched tstzrange_query%ROWTYPE;
     asked kallen_query;
     condition text;
     statement text;
+    scan text;
     line text;
     names_index boolean;
+    skips_table boolean;
     found bigint;
     found_outside_must_match bigint;
     may_match_left_out bigint;
@@ -191,49 +185,25 @@ DECLARE
     began timestamptz;
     times double precision[];
 BEGIN
-    -- As in benchmarks/measure_pg_kallen.sql: one process, and the index and
-    -- not a reading of every row.
+    -- One process, and never a reading of every row.
     PERFORM set_config('max_parallel_workers_per_gather', '0', true);
     PERFORM set_config('enable_seqscan', 'off', true);
 
     FOR searched IN SELECT * FROM tstzrange_query ORDER BY id LOOP
-        -- The same query as a `kallen_query`. Its two modes have one
-        -- value; `STRICT` stops the script when the name of a relation or
-        -- of a span has no query there.
+        -- The same query as a `kallen_query`; its two modes have one value.
+        -- `STRICT` stops the script when there is none of that name.
         SELECT query.value INTO STRICT asked
         FROM query
         WHERE query.relation = searched.relation
             AND query.span = searched.span
             AND query.mode = 'MustMatch';
 
-        -- The relation in the operators of a range; `$1` is the range of
-        -- the query and `$2` the chronon.
         condition := searched.condition;
         statement := 'SELECT count(*) FROM clinical_event WHERE ' || condition;
 
-        -- The plan is read before the time is taken, as in
-        -- benchmarks/measure_pg_kallen.sql.
-        names_index := false;
-        FOR line IN EXECUTE 'EXPLAIN ' || statement USING searched.value, chronon LOOP
-            names_index := names_index OR position('clinical_event_time_range' IN line) > 0;
-        END LOOP;
-        IF NOT names_index THEN
-            RAISE EXCEPTION 'query %: the plan does not read the table through the index',
-                searched.id;
-        END IF;
-
-        times := '{}';
-        FOR run IN 1..run_count LOOP
-            began := clock_timestamp();
-            EXECUTE statement INTO found USING searched.value, chronon;
-            times := times
-                || (extract(epoch FROM clock_timestamp() - began) * 1000)::double precision;
-        END LOOP;
-
-        -- A row whose period is in the relation `equals` with itself has
-        -- two ends that are known to the chronon. On such a row nothing is
-        -- left open, so the range and `kallen_interval` must agree; where
-        -- they do not, the condition above is not the relation.
+        -- A row whose period `equals` itself has exact times. On such a row
+        -- the range and `kallen_interval` must agree; where they do not,
+        -- the condition is not the relation.
         EXECUTE 'SELECT count(*) FROM clinical_event WHERE allen_equals(period, period)'
             || ' AND ((' || condition || ') IS TRUE) <> (period @@ $3)'
             INTO differing USING searched.value, chronon, asked;
@@ -243,10 +213,9 @@ BEGIN
                 searched.id, differing;
         END IF;
 
-        -- The rows of the range lie between those of the two modes, by
-        -- what the modes mean. A row found outside `MayMatch`, or a row of
-        -- `MustMatch` that is missed, says that a time of `time_range` is
-        -- not one that `period` allows, or that an operator is wrong.
+        -- A row found outside `MayMatch`, or a row of `MustMatch` that is
+        -- missed, says that `time_range` has a time that `period` does not
+        -- allow, or that an operator is wrong.
         EXECUTE 'SELECT count(*) FROM clinical_event WHERE (' || condition || ')'
             || ' AND NOT (period @~ $3)'
             INTO wrongly_found USING searched.value, chronon, asked;
@@ -266,61 +235,96 @@ BEGIN
             || ' AND (' || condition || ') IS NOT TRUE'
             INTO may_match_left_out USING searched.value, chronon, asked;
 
-        -- No table of this statement has a column with the name of a
-        -- variable of this block, so each name here is the variable.
-        INSERT INTO tstzrange_measurement (
-            query, found, milliseconds, found_outside_must_match, may_match_left_out
-        )
-        SELECT
-            searched.id,
-            found,
-            sorted.milliseconds,
-            found_outside_must_match,
-            may_match_left_out
-        FROM (
-            SELECT t.milliseconds
-            FROM unnest(times) AS t (milliseconds)
-            ORDER BY t.milliseconds
-            OFFSET run_count / 2
-            LIMIT 1
-        ) AS sorted;
+        FOREACH scan IN ARRAY ARRAY['index only', 'index and table'] LOOP
+            PERFORM set_config(
+                'enable_indexonlyscan',
+                CASE scan WHEN 'index only' THEN 'on' ELSE 'off' END,
+                true
+            );
+
+            -- The plan is read before the time is taken.
+            names_index := false;
+            skips_table := false;
+            FOR line IN EXECUTE 'EXPLAIN ' || statement USING searched.value, chronon LOOP
+                names_index := names_index OR position('clinical_event_time_range' IN line) > 0;
+                skips_table := skips_table OR position('Index Only Scan' IN line) > 0;
+            END LOOP;
+            IF NOT names_index OR skips_table <> (scan = 'index only') THEN
+                RAISE EXCEPTION 'query %: the plan for "%" does not read the table that way',
+                    searched.id, scan;
+            END IF;
+
+            times := '{}';
+            FOR run IN 1..run_count LOOP
+                began := clock_timestamp();
+                EXECUTE statement INTO found USING searched.value, chronon;
+                times := times
+                    || (extract(epoch FROM clock_timestamp() - began) * 1000)::double precision;
+            END LOOP;
+
+            -- Each name in the list is a variable of this block.
+            INSERT INTO tstzrange_measurement (
+                query, scan, found, milliseconds, found_outside_must_match, may_match_left_out
+            )
+            SELECT
+                searched.id,
+                scan,
+                found,
+                sorted.milliseconds,
+                found_outside_must_match,
+                may_match_left_out
+            FROM (
+                SELECT t.milliseconds
+                FROM unnest(times) AS t (milliseconds)
+                ORDER BY t.milliseconds
+                OFFSET run_count / 2
+                LIMIT 1
+            ) AS sorted;
+        END LOOP;
     END LOOP;
 END
 $$;
 
--- Each query with the rows that the three ways find, the rows of the range
--- that `MustMatch` does not find, the rows of `MayMatch` that the range
--- leaves out, and the two times through an index in milliseconds. The time
--- of `kallen_interval` is that of `MustMatch`.
+-- Each query with the rows that `MustMatch`, the range and `MayMatch` find,
+-- how far the range is from either mode, and four times in milliseconds:
+-- both types through the index alone, and both through the index and the
+-- table. The times of `kallen_interval` are those of `MustMatch`.
 SELECT
     tstzrange_query.relation,
     tstzrange_query.span,
     must_match.found AS must_match,
-    tstzrange_measurement.found AS tstzrange,
+    range_index_only.found AS tstzrange,
     may_match.found AS may_match,
-    tstzrange_measurement.found_outside_must_match,
-    tstzrange_measurement.may_match_left_out,
-    round(must_match.milliseconds::numeric, 3) AS pg_kallen_ms,
-    round(tstzrange_measurement.milliseconds::numeric, 3) AS tstzrange_ms
+    range_index_only.found_outside_must_match,
+    range_index_only.may_match_left_out,
+    round(must_match.milliseconds::numeric, 3) AS pg_kallen_index_only_ms,
+    round(range_index_only.milliseconds::numeric, 3) AS tstzrange_index_only_ms,
+    round(must_match_with_table.milliseconds::numeric, 3) AS pg_kallen_index_and_table_ms,
+    round(range_with_table.milliseconds::numeric, 3) AS tstzrange_index_and_table_ms
 FROM tstzrange_query
-JOIN tstzrange_measurement
-    ON tstzrange_measurement.query = tstzrange_query.id
+JOIN tstzrange_measurement AS range_index_only
+    ON range_index_only.query = tstzrange_query.id AND range_index_only.scan = 'index only'
+JOIN tstzrange_measurement AS range_with_table
+    ON range_with_table.query = tstzrange_query.id AND range_with_table.scan = 'index and table'
 JOIN query AS must_match_query
     ON must_match_query.relation = tstzrange_query.relation
     AND must_match_query.span = tstzrange_query.span
     AND must_match_query.mode = 'MustMatch'
 JOIN pg_kallen_measurement AS must_match
-    ON must_match.query = must_match_query.id AND must_match.scan = 'index'
+    ON must_match.query = must_match_query.id AND must_match.scan = 'index only'
+JOIN pg_kallen_measurement AS must_match_with_table
+    ON must_match_with_table.query = must_match_query.id
+    AND must_match_with_table.scan = 'index and table'
 JOIN query AS may_match_query
     ON may_match_query.relation = tstzrange_query.relation
     AND may_match_query.span = tstzrange_query.span
     AND may_match_query.mode = 'MayMatch'
 JOIN pg_kallen_measurement AS may_match
-    ON may_match.query = may_match_query.id AND may_match.scan = 'index'
+    ON may_match.query = may_match_query.id AND may_match.scan = 'index only'
 ORDER BY tstzrange_query.id;
 
--- The statement above once more, since the buffer of psql is empty, with
--- its result written as CSV into the file and not printed.
+-- With an empty buffer `\g` sends the statement above once more; its result
+-- goes into the file as CSV.
 \g (format=csv) benchmarks/results/tstzrange.csv
 
 -- The two indexes, that of `kallen_interval` and that of the range.

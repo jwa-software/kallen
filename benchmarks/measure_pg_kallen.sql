@@ -1,20 +1,19 @@
 -- SPDX-FileCopyrightText: Junzhe Wang <research@junzhewang.de>
 -- SPDX-License-Identifier: MIT
 
--- A first measurement of the GiST index over `clinical_event (period)`, in the
--- database that `make load` filled. `make measure` runs it.
+-- Builds the GiST index over `clinical_event (period)` and times a list of
+-- queries: a relation of Allen, a mode, and an interval to search with.
+-- `make measure` runs it first.
 --
--- It builds the index, and then runs a list of queries, each a relation of
--- Allen, a mode, and an interval to search with. Every query is run in two
--- ways, through the index and by reading every row, and the time of each
--- way is taken. The two ways must find the same number of rows; the script
--- stops when they do not.
+-- Each query runs in three ways:
 --
--- What it prints at the end it also writes into
--- benchmarks/results/pg_kallen.csv; the path is relative to the root of the
--- repository, from where `make measure` runs the script.
+-- - `index only`: through the index alone, which is enough for a count;
+-- - `index and table`: through the index and then the table, as a query
+--   that returns another column has to go;
+-- - `every row`: with no index.
 --
--- The script can be run again: it removes what it made before.
+-- The script stops when the three find different rows. It writes its
+-- result into benchmarks/results/pg_kallen.csv, and it can be run again.
 
 \set ON_ERROR_STOP on
 
@@ -23,13 +22,11 @@ DROP TABLE IF EXISTS query;
 DROP TABLE IF EXISTS index_build;
 DROP INDEX IF EXISTS clinical_event_period;
 
--- A table that was just loaded has no page marked as visible to every
--- transaction, and a scan that could count from an index alone then looks
--- up every row in the table. PostgreSQL marks the pages at some later
--- time by itself, so the same query would take one time right after the
--- load and another some minutes later. The pages are marked here, before
--- anything is measured. It cannot be done in benchmarks/load.sql, which
--- runs in one transaction.
+-- Marks the pages of the table as visible to every transaction. Until that
+-- is done an index-only scan looks up every row in the table, and
+-- PostgreSQL does it by itself only some minutes after a load, so a time
+-- would depend on when it was taken. Not in benchmarks/load.sql, because
+-- `VACUUM` cannot run in a transaction.
 VACUUM (ANALYZE) clinical_event;
 
 -- One row for an index: the time to build it, in milliseconds, and its
@@ -40,9 +37,7 @@ CREATE TABLE index_build (
     bytes bigint NOT NULL
 );
 
--- The time is taken inside the server, from before the statement to after
--- it, so that it can be stored; the time that psql would print also holds
--- the way to the client and back.
+-- The time is taken inside the server, so that it can be stored.
 DO $$
 DECLARE
     began timestamptz;
@@ -66,12 +61,13 @@ SELECT
 FROM index_build
 WHERE index_build.name = 'clinical_event_period';
 
--- The queries. `value` is the relation and the interval as the operators
--- take them; `relation`, `mode` and `span` say in words what it was made
--- from. `encounter` is the `id` of the row of `clinical_event` whose period the
--- interval is, for a query whose interval is taken from the data, and null
--- for the others. It is no reference to `clinical_event`, so that
--- benchmarks/load.sql can drop that table.
+-- The queries.
+--
+-- * `relation`, `mode`, `span` -- in words, what the query was made from.
+-- * `encounter` -- for a query whose interval is the period of a row of
+--   `clinical_event`, the `id` of that row; null for the others. It is no
+--   reference, so that benchmarks/load.sql can drop that table.
+-- * `value` -- the relation and the interval, as the operators take them.
 CREATE TABLE query (
     id integer GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
     relation text NOT NULL,
@@ -81,8 +77,8 @@ CREATE TABLE query (
     value kallen_query NOT NULL
 );
 
--- Each interval is exact, from its first microsecond to its last, so what
--- is not known in a result comes from the rows and not from the query.
+-- Each interval is exact, so what is not known in a result comes from the
+-- rows and not from the query.
 INSERT INTO query (relation, mode, span, value)
 SELECT
     relation.name,
@@ -110,19 +106,15 @@ FROM
     ) AS span (place, name, literal)
 ORDER BY relation.place, mode.place, span.place;
 
--- Two relations that hold only where ends are the same: `starts`, the same
--- lower end and a smaller upper end, and `equals`, both ends the same. A
--- day or a month finds next to nothing under them, since hardly a record
--- starts with the first microsecond of a day. Their interval is therefore
--- the period of an encounter of the data: for `starts` the encounter with
--- which the most other records start while they stop before it, and for
--- `equals` the one with which the most other records share both ends; of
--- several with the same number, the one with the least `id`. The same
--- data gives the same encounter in every run.
+-- `starts` and `equals` hold only where ends are the same, so a day or a
+-- month finds next to nothing under them. Their interval is the period of
+-- an encounter of the data: for `starts` the one with which the most other
+-- records start and stop before it, for `equals` the one whose two ends the
+-- most other records share; among several, the least `id`. The same data
+-- gives the same encounter in every run.
 --
--- The encounters are chosen on `start_time` and `stop_time`, which is
--- enough to choose by; what a query finds is decided on `period`. The
--- interval is written as benchmarks/load.sql writes the period of the row.
+-- The encounter is chosen on `start_time` and `stop_time`; what a query
+-- finds is decided on `period`.
 WITH shared AS (
     SELECT
         encounter.id,
@@ -194,45 +186,51 @@ DECLARE
     scan text;
     line text;
     names_index boolean;
+    skips_table boolean;
     found bigint;
     began timestamptz;
     times double precision[];
 BEGIN
-    -- One process runs a query in either way. Without this the planner
-    -- reads every row with several processes at once and uses the index
-    -- with one, and the two times could not be compared.
+    -- One process for every way. The planner would read every row with
+    -- several processes and the index with one, and the times could not be
+    -- compared.
     PERFORM set_config('max_parallel_workers_per_gather', '0', true);
 
     FOR searched IN SELECT * FROM query ORDER BY id LOOP
-        -- The value of the query is the parameter `$1` and never part of
-        -- the text.
+        -- The value of the query is the parameter `$1`, never part of the
+        -- text.
         statement := CASE searched.mode
             WHEN 'MustMatch' THEN 'SELECT count(*) FROM clinical_event WHERE period @@ $1'
             ELSE 'SELECT count(*) FROM clinical_event WHERE period @~ $1'
         END;
 
-        FOREACH scan IN ARRAY ARRAY['index', 'every row'] LOOP
-            -- The planner is not asked which way is cheaper: each way is
-            -- forbidden in turn, so that both are measured for every
-            -- query.
-            IF scan = 'index' THEN
-                PERFORM set_config('enable_seqscan', 'off', true);
-                PERFORM set_config('enable_indexscan', 'on', true);
-                PERFORM set_config('enable_bitmapscan', 'on', true);
-            ELSE
+        FOREACH scan IN ARRAY ARRAY['index only', 'index and table', 'every row'] LOOP
+            -- The settings leave the planner one way.
+            IF scan = 'every row' THEN
                 PERFORM set_config('enable_seqscan', 'on', true);
                 PERFORM set_config('enable_indexscan', 'off', true);
                 PERFORM set_config('enable_bitmapscan', 'off', true);
+                PERFORM set_config('enable_indexonlyscan', 'off', true);
+            ELSE
+                PERFORM set_config('enable_seqscan', 'off', true);
+                PERFORM set_config('enable_indexscan', 'on', true);
+                PERFORM set_config('enable_bitmapscan', 'on', true);
+                PERFORM set_config(
+                    'enable_indexonlyscan',
+                    CASE scan WHEN 'index only' THEN 'on' ELSE 'off' END,
+                    true
+                );
             END IF;
 
-            -- The plan is read before the time is taken: a time is worth
-            -- nothing when the way that was asked for was not the way that
-            -- was taken.
+            -- The plan is read first: a time is worth nothing when the way
+            -- that was asked for is not the way that was taken.
             names_index := false;
+            skips_table := false;
             FOR line IN EXECUTE 'EXPLAIN ' || statement USING searched.value LOOP
                 names_index := names_index OR position('clinical_event_period' IN line) > 0;
+                skips_table := skips_table OR position('Index Only Scan' IN line) > 0;
             END LOOP;
-            IF names_index <> (scan = 'index') THEN
+            IF names_index <> (scan <> 'every row') OR skips_table <> (scan = 'index only') THEN
                 RAISE EXCEPTION 'query %: the plan for "%" does not read the table that way',
                     searched.id, scan;
             END IF;
@@ -265,29 +263,29 @@ BEGIN
         GROUP BY pg_kallen_measurement.query
         HAVING min(pg_kallen_measurement.found) <> max(pg_kallen_measurement.found)
     ) THEN
-        RAISE EXCEPTION 'the index and the reading of every row found different rows';
+        RAISE EXCEPTION 'the three ways of reading found different rows';
     END IF;
 END
 $$;
 
--- Each query with the rows found, the two times in milliseconds, and how
--- many times faster the index is. A time has three places after the point:
--- the clock of the server counts microseconds.
+-- Each query with the rows found and the three times in milliseconds.
 SELECT
     query.relation,
     query.mode,
     query.span,
-    by_index.found,
+    every_row.found,
     round(every_row.milliseconds::numeric, 3) AS every_row_ms,
-    round(by_index.milliseconds::numeric, 3) AS index_ms,
-    round((every_row.milliseconds / by_index.milliseconds)::numeric, 1) AS times_faster
+    round(index_only.milliseconds::numeric, 3) AS index_only_ms,
+    round(index_and_table.milliseconds::numeric, 3) AS index_and_table_ms
 FROM query
-JOIN pg_kallen_measurement AS by_index
-    ON by_index.query = query.id AND by_index.scan = 'index'
 JOIN pg_kallen_measurement AS every_row
     ON every_row.query = query.id AND every_row.scan = 'every row'
+JOIN pg_kallen_measurement AS index_only
+    ON index_only.query = query.id AND index_only.scan = 'index only'
+JOIN pg_kallen_measurement AS index_and_table
+    ON index_and_table.query = query.id AND index_and_table.scan = 'index and table'
 ORDER BY query.id;
 
--- The statement above once more, since the buffer of psql is empty, with
--- its result written as CSV into the file and not printed.
+-- With an empty buffer `\g` sends the statement above once more; its result
+-- goes into the file as CSV.
 \g (format=csv) benchmarks/results/pg_kallen.csv

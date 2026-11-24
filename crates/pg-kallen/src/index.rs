@@ -8,9 +8,12 @@
 //! key of a row is [`index::leaf`] of its interval; further up a key is the
 //! [`index::union`] of the keys below it, so it covers every row below.
 //!
-//! PostgreSQL owns the tree and calls six functions of this module:
+//! PostgreSQL owns the tree and calls seven functions of this module:
 //!
 //! * [`kallen_gist_compress`] makes the key of a row;
+//! * [`kallen_gist_fetch`] gives back the interval of a row from its key,
+//!   so that a search that asks for nothing but the indexed column reads
+//!   the index and not the table;
 //! * [`kallen_gist_union`] makes the key of a page;
 //! * [`kallen_gist_consistent`] says whether a search goes below a key,
 //!   which is [`index::is_consistent`] and the one function here on which
@@ -32,7 +35,7 @@ use pgrx::pg_sys;
 use pgrx::prelude::*;
 
 use crate::datum::{argument, function_info, text_datum};
-use crate::interval::{Stored, interval, stored};
+use crate::interval::{Stored, interval, interval_datum, stored};
 use crate::query::query_argument;
 
 /// The number of `@@` in the operator class: the mode `MustMatch`.
@@ -380,6 +383,70 @@ pub unsafe extern "C-unwind" fn kallen_gist_compress(
     }
 }
 
+function_info!(pg_finfo_kallen_gist_fetch);
+
+/// Turns the key of a row back into its interval. PostgreSQL calls it
+/// during an index-only scan, once for each row that the scan returns.
+///
+/// * `fcinfo` -- one argument, an entry of a leaf page.
+///
+/// * Returns a new entry that holds the interval, which is the hull of
+///   the key.
+///
+/// # Safety
+///
+/// PostgreSQL calls it, as support function 9 of the operator class;
+/// nothing else may.
+#[unsafe(no_mangle)]
+#[pg_guard]
+pub unsafe extern "C-unwind" fn kallen_gist_fetch(
+    fcinfo: pg_sys::FunctionCallInfo,
+) -> pg_sys::Datum {
+    // SAFETY: `argument` needs the pointer of the call, and `fcinfo` is the
+    // one that PostgreSQL gave to this function.
+    let entry = unsafe { argument(fcinfo, 0) }.cast_mut_ptr::<pg_sys::GISTENTRY>();
+    // SAFETY: the read of the entry needs a pointer that is not null, is
+    // aligned, and points to a `GISTENTRY` that nothing writes meanwhile.
+    // PostgreSQL passes such a pointer as the one argument of support
+    // function 9, `argument` has refused a null one, and a backend has one
+    // thread. The entry is copied, so no reference outlives this line.
+    let original = unsafe { entry.read() };
+    // SAFETY: `entry_key` needs a pointer to a `GISTENTRY` of this call
+    // whose key is a `kallen_key`.
+    // - The pointer: `entry` is the argument that PostgreSQL passed, read
+    //   just above.
+    // - The key: PostgreSQL calls support function 9 with what a leaf page
+    //   of the index stores for a column, and the operator class below
+    //   declares `STORAGE kallen_key`, so that is a `kallen_key`; a null
+    //   value of the column is not passed to it.
+    let k = unsafe { entry_key(entry) };
+
+    // SAFETY: three operations: `interval_datum`, `palloc` and the write of
+    // the new entry.
+    // - `interval_datum` and `palloc` need a current memory context:
+    //   PostgreSQL is calling this function and has set the context of the
+    //   call.
+    // - `write` needs a pointer that is valid for a write of one
+    //   `GISTENTRY` and aligned for it. `palloc` never returns null, gives
+    //   at least the size asked for, here `size_of::<GISTENTRY>()`, and
+    //   aligns for the widest type of the platform.
+    // The new entry keeps the place of the original (`rel`, `page`,
+    // `offset`), as PostgreSQL's own macro `gistentryinit` does, and is
+    // not marked `leafkey`: PostgreSQL reads nothing but its key, which is
+    // now a pointer to the 32 bytes of a `kallen_interval`.
+    unsafe {
+        let fetched = pg_sys::palloc(size_of::<pg_sys::GISTENTRY>()).cast::<pg_sys::GISTENTRY>();
+        fetched.write(pg_sys::GISTENTRY {
+            key: interval_datum(k.hull),
+            rel: original.rel,
+            page: original.page,
+            offset: original.offset,
+            leafkey: false,
+        });
+        pg_sys::Datum::from(fetched)
+    }
+}
+
 function_info!(pg_finfo_kallen_gist_consistent);
 
 /// Whether a search goes below a key.
@@ -679,9 +746,11 @@ pub unsafe extern "C-unwind" fn kallen_gist_same(
 }
 
 // `STORAGE kallen_key` says that a page holds keys and not the values of
-// the rows, which is why support function 3 exists. A search with `@@` is
-// strategy 1 and one with `@~` strategy 2; `kallen_gist_consistent` reads
-// that number as the mode.
+// the rows, which is why support function 3 exists. Support function 9
+// turns the key of a row back into its value; an operator class that has it
+// tells PostgreSQL that a scan of the index alone can return the column. A
+// search with `@@` is strategy 1 and one with `@~` strategy 2;
+// `kallen_gist_consistent` reads that number as the mode.
 pgrx::extension_sql!(
     r#"
 CREATE TYPE kallen_key;
@@ -715,6 +784,10 @@ CREATE FUNCTION kallen_gist_compress(internal) RETURNS internal
     AS 'MODULE_PATHNAME', 'kallen_gist_compress'
     LANGUAGE C IMMUTABLE STRICT PARALLEL SAFE;
 
+CREATE FUNCTION kallen_gist_fetch(internal) RETURNS internal
+    AS 'MODULE_PATHNAME', 'kallen_gist_fetch'
+    LANGUAGE C IMMUTABLE STRICT PARALLEL SAFE;
+
 CREATE FUNCTION kallen_gist_penalty(internal, internal, internal) RETURNS internal
     AS 'MODULE_PATHNAME', 'kallen_gist_penalty'
     LANGUAGE C IMMUTABLE STRICT PARALLEL SAFE;
@@ -737,6 +810,7 @@ CREATE OPERATOR CLASS kallen_interval_ops
     FUNCTION 5 kallen_gist_penalty(internal, internal, internal),
     FUNCTION 6 kallen_gist_picksplit(internal, internal),
     FUNCTION 7 kallen_gist_same(kallen_key, kallen_key, internal),
+    FUNCTION 9 kallen_gist_fetch(internal),
     STORAGE kallen_key;
 "#,
     name = "index",
@@ -848,6 +922,45 @@ mod tests {
         SET LOCAL enable_indexscan = on;
         SET LOCAL enable_bitmapscan = on";
 
+    /// Lets PostgreSQL read the table only through a scan of an index and
+    /// not through a bitmap, which always goes on to the table: a search
+    /// that asks for nothing but the indexed column is then a scan of the
+    /// index alone.
+    const WITH_INDEX_ONLY: &str = "
+        SET LOCAL enable_seqscan = off;
+        SET LOCAL enable_indexscan = on;
+        SET LOCAL enable_bitmapscan = off";
+
+    /// The statement that names the intervals a search finds, with `@~` and
+    /// the relation `before`; the interval of the query is the parameter.
+    /// It asks for the indexed column and nothing else.
+    ///
+    /// The result is the number of rows, a colon, and a digest of the texts
+    /// of their intervals in order, so two results are equal when the same
+    /// intervals came back.
+    const INTERVALS_SELECT: &str = "
+        SELECT count(*)::text || ':' || md5(coalesce(string_agg(x::text, ',' ORDER BY x::text), ''))
+        FROM rows WHERE x @~ allen_before($1::kallen_interval)";
+
+    /// The plan of a statement, as `EXPLAIN` prints it without the costs.
+    ///
+    /// * `statement` -- a statement with no parameter.
+    ///
+    /// * Returns the lines of the plan, each with a line end after it.
+    fn plan(statement: &str) -> String {
+        let mut plan = String::new();
+        Spi::connect(|client| {
+            let lines = client
+                .select(&format!("EXPLAIN (COSTS OFF) {statement}"), None, &[])
+                .expect("the statement runs");
+            for line in lines {
+                plan.push_str(&line.get::<String>(1).expect("a column").expect("a text"));
+                plan.push('\n');
+            }
+        });
+        plan
+    }
+
     /// Makes the table `rows` with its index: half of the rows are there
     /// when the index is made and half are added after, and some rows have
     /// no interval.
@@ -916,22 +1029,42 @@ mod tests {
     fn a_search_uses_the_index() {
         fill_rows();
         Spi::run(WITH_INDEX).expect("the settings are known");
-        let mut plan = String::new();
-        Spi::connect(|client| {
-            let lines = client
-                .select(
-                    "EXPLAIN (COSTS OFF)
-                     SELECT id FROM rows WHERE x @@ allen_before('[400, 430]')",
-                    None,
-                    &[],
-                )
-                .expect("the statement runs");
-            for line in lines {
-                plan.push_str(&line.get::<String>(1).expect("a column").expect("a text"));
-                plan.push('\n');
-            }
-        });
+        let plan = plan("SELECT id FROM rows WHERE x @@ allen_before('[400, 430]')");
         assert!(plan.contains("rows_x"), "{plan}");
+    }
+
+    /// A search that asks for the indexed column alone reads the index and
+    /// not the table: its plan is a scan of the index only. PostgreSQL
+    /// offers that plan only for an operator class with support function 9.
+    #[pg_test]
+    fn a_search_for_the_interval_alone_reads_the_index_only() {
+        fill_rows();
+        Spi::run(WITH_INDEX_ONLY).expect("the settings are known");
+        let plan = plan("SELECT x FROM rows WHERE x @~ allen_before('[400, 430]')");
+        assert!(plan.contains("Index Only Scan using rows_x"), "{plan}");
+    }
+
+    /// What a scan of the index alone returns for a row is the interval of
+    /// the row: for every query the same intervals come back as from
+    /// reading every row.
+    #[pg_test]
+    fn a_scan_of_the_index_alone_returns_the_intervals_of_the_rows() {
+        fill_rows();
+        let mut found_any = false;
+        for query in QUERIES {
+            Spi::run(WITHOUT_INDEX).expect("the settings are known");
+            let read = Spi::get_one_with_args::<String>(INTERVALS_SELECT, &[query.into()])
+                .expect("the statement runs")
+                .expect("a result");
+            Spi::run(WITH_INDEX_ONLY).expect("the settings are known");
+            let fetched = Spi::get_one_with_args::<String>(INTERVALS_SELECT, &[query.into()])
+                .expect("the statement runs")
+                .expect("a result");
+            assert_eq!(fetched, read, "{query}");
+            found_any |= count(&read) > 0;
+        }
+        // The comparison above says nothing if no search found a row.
+        assert!(found_any);
     }
 
     /// A key is 64 bytes, and its text is its hull and its kernel.

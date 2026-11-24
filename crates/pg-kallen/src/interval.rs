@@ -118,7 +118,7 @@ pub(crate) unsafe fn interval_argument(fcinfo: pg_sys::FunctionCallInfo, i: usiz
 ///
 /// Only a function that PostgreSQL is calling may call it: the memory
 /// comes from the context of that call.
-unsafe fn interval_datum(x: Interval) -> pg_sys::Datum {
+pub(crate) unsafe fn interval_datum(x: Interval) -> pg_sys::Datum {
     // SAFETY: two operations, `palloc` and the write through its pointer.
     // - `palloc` needs a current memory context. The caller is a function
     //   that PostgreSQL is calling, as the section on safety above asks,

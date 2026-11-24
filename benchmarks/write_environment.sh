@@ -66,6 +66,9 @@ write_row seed "$SEED"
 # without its indexes.
 write_row rows "$(ask_server 'SELECT count(*) FROM clinical_event')"
 write_row table_bytes "$(ask_server "SELECT pg_relation_size('clinical_event')")"
-write_row shared_buffers "$(ask_server 'SHOW shared_buffers')"
+shared_buffers="$(ask_server 'SHOW shared_buffers')"
+write_row shared_buffers "$shared_buffers"
 write_row work_mem "$(ask_server 'SHOW work_mem')"
-write_row commands "make data POPULATION=$POPULATION SEED=$SEED && make install && make load && make measure"
+# The size of the buffers in the commands is the one that the server has,
+# whether or not `make tune` gave it, so that the commands lead to it.
+write_row commands "make data POPULATION=$POPULATION SEED=$SEED && make install && make tune SHARED_BUFFERS=$shared_buffers && make load && make measure"

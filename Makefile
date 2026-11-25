@@ -26,6 +26,8 @@
 #                   queries with it and without it, and write the results
 #                   into benchmarks/results/
 #   make snapshot   copy those results into paper/data/, which is tracked
+#   make container  build an image in which the repository is built and
+#                   tested on a machine with nothing installed
 #
 # The Rocq and OCaml commands run under `opam exec`, so that the tools of
 # the active switch are used also in a shell with no `opam env`. For Rust,
@@ -51,8 +53,11 @@ DATABASE ?= kallen_benchmark
 # index.
 SHARED_BUFFERS ?= 1GB
 
+# The name of the image that `make container` builds.
+CONTAINER_IMAGE ?= kallen
+
 .PHONY: build test lint fmt fmt-check doc clean opam deps cql-suite data install tune load \
-	measure snapshot
+	measure snapshot container
 
 build:
 	$(OPAM_EXEC) dune build
@@ -207,3 +212,9 @@ measure:
 snapshot:
 	mkdir -p paper/data
 	cp benchmarks/results/*.csv paper/data/
+
+# Builds the image of the Containerfile with podman. The last step of that
+# file runs the checks, so the target fails when one of them fails. It needs
+# the network: the tools and PostgreSQL are fetched and compiled.
+container:
+	podman build --tag $(CONTAINER_IMAGE) --file Containerfile .

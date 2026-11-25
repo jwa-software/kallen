@@ -1,0 +1,14 @@
+# SPDX-FileCopyrightText: Junzhe Wang <research@junzhewang.de>
+# SPDX-License-Identifier: MIT
+
+# What `make container` does not copy into the image: the history, the
+# files of an agent that are local to one machine, the directories that a
+# build writes, and what `make data` and `make measure` write. The image
+# builds all that it needs from the sources.
+.git/
+.claude/
+_build/
+target/
+benchmarks/tools/
+benchmarks/data/
+benchmarks/results/

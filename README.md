@@ -114,7 +114,7 @@ Run the targets in this order.
 | `make load` | Starts that server and loads the patients into the database `kallen_benchmark`. |
 | `make measure` | Builds the indexes, times a list of queries in several ways, and writes the results. |
 | `make snapshot` | Copies those results into `paper/data/`. |
-| `make cql-suite` | Runs the interval cases of the CQL test suite against the core and counts how many have the result that the suite expects. It needs none of the targets above. |
+| `make cql-suite` | Runs the interval cases of the CQL test suite against the core, counts how many have the result that the suite expects, and lists the others under the reason for which they have another. It needs none of the targets above. |
 
 **`make data`**
 

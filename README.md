@@ -87,6 +87,7 @@ SELECT kallen_overlaps('[@2026-05-02, @2026-05-04]', '[@2026-05-01, @2026-05-10]
 - **`rustup`**. `rust-toolchain.toml` pins Rust 1.100.
 - **`cargo-pgrx` 0.20.0 and PostgreSQL 18.** Install them with `cargo install --locked cargo-pgrx --version 0.20.0` and `cargo pgrx init --pg18 download`. The extension is tested on PostgreSQL 18.7.
 - **A JDK, 17 or newer,** for `make data` only.
+- **`podman`,** for `make container` only.
 
 ## Build and test
 
@@ -98,6 +99,8 @@ make lint    # run clippy on the crates and check the opam file
 ```
 
 The Rocq and OCaml commands run under `opam exec --`, so the tools of the active switch are the ones used. The `Makefile` lists the other targets.
+
+`make container` runs these commands, `make fmt-check` and `make cql-suite`, in an image that starts from Fedora 45 with nothing but the tools above. The image is about 9 GB. Nothing is measured in it.
 
 ## Benchmarks
 

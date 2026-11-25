@@ -1,0 +1,15 @@
+relation,span,must_match,tstzrange,may_match,found_outside_must_match,may_match_left_out,pg_kallen_index_only_ms,tstzrange_index_only_ms,pg_kallen_index_and_table_ms,tstzrange_index_and_table_ms
+before,a day,763777,763784,763784,7,0,162.059,133.939,95.739,197.119
+before,a month,762990,763004,763004,14,0,161.533,135.849,95.532,196.740
+before,ten years,559434,559444,559444,10,0,120.329,99.329,73.589,144.865
+during,a day,56,56,56,0,0,2.716,12.865,2.721,13.037
+during,a month,1450,1450,1458,0,8,3.102,13.303,2.891,13.174
+during,ten years,191648,191653,191657,5,4,44.866,51.970,27.665,67.312
+overlaps,a day,15,23,23,8,0,19.380,16.753,18.846,24.080
+overlaps,a month,293,297,297,4,0,19.338,17.119,18.977,24.341
+overlaps,ten years,3059,3059,3059,0,0,17.407,48.321,17.910,69.004
+contains,a day,14210,14210,14210,0,0,21.905,16.078,25.849,22.608
+contains,a month,13937,13937,13937,0,0,22.131,15.975,25.058,22.691
+contains,ten years,7226,7226,7226,0,0,15.520,8.178,17.882,11.525
+starts,an encounter,43,43,44,0,1,0.479,1.047,0.479,1.033
+equals,an encounter,43,43,44,0,1,0.493,1.005,0.490,0.996

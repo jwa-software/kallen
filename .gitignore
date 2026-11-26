@@ -626,6 +626,12 @@ AGENTS.local.md
 /benchmarks/data/
 /benchmarks/results/
 
+# ---> Paper
+# The result files of one measurement are tracked. Everything else in this
+# directory is not.
+/paper/*
+!/paper/data/
+
 # ---> Deliberately omitted
 # The following appear in the upstream github/gitignore templates but are too
 # broad for a file shared across every language. Add them to an individual

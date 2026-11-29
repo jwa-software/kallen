@@ -200,7 +200,7 @@ Proof.
       ipso (Identity.reflexivity _).
     - intro h.
       let proof n :=
-        Allen.holding.falsity.narrowing
+        Allen.holding.falsity.monotonicity
           &r
           &vx
           &vq
@@ -217,7 +217,7 @@ Proof.
     match (Allen.holds &r &x &q) with | | | end |- e.
     - intro h.
       leibniz
-        (Allen.holding.truth.narrowing
+        (Allen.holding.truth.monotonicity
           &r
           &above
           (Interval.refinement.reflexivity &q)

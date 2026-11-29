@@ -14,8 +14,8 @@ bug-reports: "https://github.com/jwa-software/kallen/issues"
 depends: [
   "dune" {>= "3.21"}
   "rocq-core" {>= "9.3" & < "9.4"}
-  "JW" {>= "0.1.0"}
-  "ocamlformat" {with-dev-setup & = "0.29.0"}
+  "rocq-jw" {= "0.1.0"}
+  "ocamlformat" {with-dev-setup & = "0.30.0"}
   "odoc" {with-doc}
 ]
 build: [
@@ -34,16 +34,3 @@ build: [
 ]
 dev-repo: "git+https://github.com/jwa-software/kallen.git"
 x-maintenance-intent: ["(latest)"]
-# SPDX-FileCopyrightText: Junzhe Wang <research@junzhewang.de>
-# SPDX-License-Identifier: MIT
-
-# JW is not in the opam repository, so the version above does not say which
-# source to build. This names the one commit that the proofs here are checked
-# against; `make deps` pins it. Raise it in the change that needs the newer
-# library.
-pin-depends: [
-  [
-    "JW.0.1.0"
-    "git+https://github.com/jwa-software/JW.git#52bc102f9e921357ab8f3542a01145f24445febf"
-  ]
-]

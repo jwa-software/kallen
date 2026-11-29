@@ -136,16 +136,16 @@ Definition less_or_equal := fun (x : PartialDateTime) (y : PartialDateTime) .
 
 Module equal. (* equal *)
 
-Module narrowing. (* equal.narrowing *)
+Module monotonicity. (* equal.monotonicity *)
 
-(* [Kleene3.true] of [equal] does not survive narrowing, as it does for every
+(* [Kleene3.true] of [equal] does not survive refinement, as it does for every
  * operator of [Operator]. Take the 3rd and the 20th of May 2026. Read only
  * down to the month, both are May 2026, and [equal] returns [Kleene3.true]:
  * a tie at the month, where both values stop. Each day narrows its month, by
  * [PartialDateTime.truncation.refinement], and of the two days [equal]
  * returns [Kleene3.false].
  *)
-(* equal.narrowing.counterexample *)
+(* equal.monotonicity.counterexample *)
 Theorem counterexample
   : forsome (x : PartialDateTime) . forsome (y : PartialDateTime) .
       (PartialDateTime.instant (PartialDateTime.truncate Precision.Month x)
@@ -183,7 +183,7 @@ Proof.
       * ipso (Identity.reflexivity _).
 Qed.
 
-End narrowing. (* equal.narrowing *)
+End monotonicity. (* equal.monotonicity *)
 
 End equal. (* equal *)
 

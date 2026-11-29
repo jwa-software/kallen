@@ -482,11 +482,11 @@ Proof.
     ipso (modus aequans (reflection &i1 &i2), (&all _ _ &k1 &k2)).
 Qed.
 
-(* Truth needs no valid instant: it rests on one inequality, and narrowing
+(* Truth needs no valid instant: it rests on one inequality, and a refinement
  * moves both of its sides the right way.
  *)
-(* lt.truth.narrowing *)
-Theorem narrowing
+(* lt.truth.monotonicity *)
+Theorem monotonicity
   : forall {i1 : Instant} {i2 : Instant} {j1 : Instant} {j2 : Instant} .
       i1 [= j1 ->
       i2 [= j2 ->
@@ -699,8 +699,8 @@ Qed.
 (* Falsity needs valid instants at the narrow end: for a pair with the
  * earliest after the latest, the test for [Kleene3.true] can succeed again.
  *)
-(* lt.falsity.narrowing *)
-Theorem narrowing
+(* lt.falsity.monotonicity *)
+Theorem monotonicity
   : forall {i1 : Instant} {i2 : Instant} {j1 : Instant} {j2 : Instant} .
       is_valid j1 = true ->
       is_valid j2 = true ->
@@ -862,8 +862,8 @@ Proof.
     ipso (modus aequans (reflection &i1 &i2), (&all _ _ &k1 &k2)).
 Qed.
 
-(* le.truth.narrowing *)
-Theorem narrowing
+(* le.truth.monotonicity *)
+Theorem monotonicity
   : forall {i1 : Instant} {i2 : Instant} {j1 : Instant} {j2 : Instant} .
       i1 [= j1 ->
       i2 [= j2 ->
@@ -1027,8 +1027,8 @@ Proof.
           &second)).
 Qed.
 
-(* le.falsity.narrowing *)
-Theorem narrowing
+(* le.falsity.monotonicity *)
+Theorem monotonicity
   : forall {i1 : Instant} {i2 : Instant} {j1 : Instant} {j2 : Instant} .
       is_valid j1 = true ->
       is_valid j2 = true ->
@@ -1197,8 +1197,8 @@ Proof.
     ipso (modus aequans (reflection &i1 &i2), (conjoin &a, &b)).
 Qed.
 
-(* eq.truth.narrowing *)
-Theorem narrowing
+(* eq.truth.monotonicity *)
+Theorem monotonicity
   : forall {i1 : Instant} {i2 : Instant} {j1 : Instant} {j2 : Instant} .
       i1 [= j1 ->
       i2 [= j2 ->
@@ -1383,8 +1383,8 @@ Proof.
     ipso (modus aequans (reflection &i1 &i2), &apart).
 Qed.
 
-(* eq.falsity.narrowing *)
-Theorem narrowing
+(* eq.falsity.monotonicity *)
+Theorem monotonicity
   : forall {i1 : Instant} {i2 : Instant} {j1 : Instant} {j2 : Instant} .
       is_valid j1 = true ->
       is_valid j2 = true ->
@@ -1396,13 +1396,13 @@ Proof.
   intros i1 i2 j1 j2 v1 v2 r1 r2 f.
   match (modus aequans (reflection &i1 &i2), &f) with | after | before end.
   - let proof f1 := modus aequans (le.falsity.reflection &i1 &i2), &after.
-    let proof g1 := le.falsity.narrowing &v1 &v2 &r1 &r2 &f1.
+    let proof g1 := le.falsity.monotonicity &v1 &v2 &r1 &r2 &f1.
     ipso
       (modus aequans
         (reflection &j1 &j2),
         (disjoin (modus aequans (le.falsity.reflection &j1 &j2), &g1), _)).
   - let proof f2 := modus aequans (le.falsity.reflection &i2 &i1), &before.
-    let proof g2 := le.falsity.narrowing &v2 &v1 &r2 &r1 &f2.
+    let proof g2 := le.falsity.monotonicity &v2 &v1 &r2 &r1 &f2.
     ipso
       (modus aequans
         (reflection &j1 &j2),

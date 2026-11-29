@@ -170,8 +170,8 @@ Qed.
  * [Kleene3.true], it remains so when each interval is replaced by a
  * refinement of it. No validity is assumed.
  *)
-(* before.truth.narrowing *)
-Theorem narrowing
+(* before.truth.monotonicity *)
+Theorem monotonicity
   : forall {x : Interval} {y : Interval} {x' : Interval} {y' : Interval} .
       x [= x' ->
       y [= y' ->
@@ -183,7 +183,7 @@ Proof.
   match &r1 with | _ upper1 end.
   match &r2 with | lower2 _ end.
   simpl before in &t.
-  ipso (Instant.lt.truth.narrowing &upper1 &lower2 &t).
+  ipso (Instant.lt.truth.monotonicity &upper1 &lower2 &t).
 Qed.
 
 End truth. (* before.truth *)
@@ -216,8 +216,8 @@ Qed.
  * [Kleene3.false], it remains so when each interval is replaced by a valid
  * refinement of it.
  *)
-(* before.falsity.narrowing *)
-Theorem narrowing
+(* before.falsity.monotonicity *)
+Theorem monotonicity
   : forall {x : Interval} {y : Interval} {x' : Interval} {y' : Interval} .
       Interval.is_valid x' = true ->
       Interval.is_valid y' = true ->
@@ -233,7 +233,7 @@ Proof.
   match &r1 with | _ upper1 end.
   match &r2 with | lower2 _ end.
   simpl before in &f.
-  ipso (Instant.lt.falsity.narrowing &vu1 &vl2 &upper1 &lower2 &f).
+  ipso (Instant.lt.falsity.monotonicity &vu1 &vl2 &upper1 &lower2 &f).
 Qed.
 
 End falsity. (* before.falsity *)
@@ -287,8 +287,8 @@ Qed.
  * is [Kleene3.true], it remains so when each interval is replaced by a
  * refinement of it. No validity is assumed.
  *)
-(* same_or_before.truth.narrowing *)
-Theorem narrowing
+(* same_or_before.truth.monotonicity *)
+Theorem monotonicity
   : forall {x : Interval} {y : Interval} {x' : Interval} {y' : Interval} .
       x [= x' ->
       y [= y' ->
@@ -300,7 +300,7 @@ Proof.
   match &r1 with | _ upper1 end.
   match &r2 with | lower2 _ end.
   simpl same_or_before in &t.
-  ipso (Instant.le.truth.narrowing &upper1 &lower2 &t).
+  ipso (Instant.le.truth.monotonicity &upper1 &lower2 &t).
 Qed.
 
 End truth. (* same_or_before.truth *)
@@ -333,8 +333,8 @@ Qed.
  * is [Kleene3.false], it remains so when each interval is replaced by a
  * valid refinement of it.
  *)
-(* same_or_before.falsity.narrowing *)
-Theorem narrowing
+(* same_or_before.falsity.monotonicity *)
+Theorem monotonicity
   : forall {x : Interval} {y : Interval} {x' : Interval} {y' : Interval} .
       Interval.is_valid x' = true ->
       Interval.is_valid y' = true ->
@@ -350,7 +350,7 @@ Proof.
   match &r1 with | _ upper1 end.
   match &r2 with | lower2 _ end.
   simpl same_or_before in &f.
-  ipso (Instant.le.falsity.narrowing &vu1 &vl2 &upper1 &lower2 &f).
+  ipso (Instant.le.falsity.monotonicity &vu1 &vl2 &upper1 &lower2 &f).
 Qed.
 
 End falsity. (* same_or_before.falsity *)
@@ -399,8 +399,8 @@ Qed.
  * [Kleene3.true], it remains so when each interval is replaced by a
  * refinement of it. No validity is assumed.
  *)
-(* meets_before.truth.narrowing *)
-Theorem narrowing
+(* meets_before.truth.monotonicity *)
+Theorem monotonicity
   : forall {x : Interval} {y : Interval} {x' : Interval} {y' : Interval} .
       x [= x' ->
       y [= y' ->
@@ -408,7 +408,7 @@ Theorem narrowing
       meets_before x' y' = Kleene3.true.
 Proof.
   intros x y x' y' r1 r2 t.
-  ipso (Allen.meets.truth.narrowing &r1 &r2 &t).
+  ipso (Allen.meets.truth.monotonicity &r1 &r2 &t).
 Qed.
 
 End truth. (* meets_before.truth *)
@@ -435,8 +435,8 @@ Qed.
  * [Kleene3.false], it remains so when each interval is replaced by a valid
  * refinement of it.
  *)
-(* meets_before.falsity.narrowing *)
-Theorem narrowing
+(* meets_before.falsity.monotonicity *)
+Theorem monotonicity
   : forall {x : Interval} {y : Interval} {x' : Interval} {y' : Interval} .
       Interval.is_valid x' = true ->
       Interval.is_valid y' = true ->
@@ -446,7 +446,7 @@ Theorem narrowing
       meets_before x' y' = Kleene3.false.
 Proof.
   intros x y x' y' v1 v2 r1 r2 f.
-  ipso (Allen.meets.falsity.narrowing &v1 &v2 &r1 &r2 &f).
+  ipso (Allen.meets.falsity.monotonicity &v1 &v2 &r1 &r2 &f).
 Qed.
 
 End falsity. (* meets_before.falsity *)
@@ -500,8 +500,8 @@ Qed.
  * [Kleene3.true], it remains so when each interval is replaced by a
  * refinement of it. No validity is assumed.
  *)
-(* meets.truth.narrowing *)
-Theorem narrowing
+(* meets.truth.monotonicity *)
+Theorem monotonicity
   : forall {x : Interval} {y : Interval} {x' : Interval} {y' : Interval} .
       x [= x' ->
       y [= y' ->
@@ -516,13 +516,13 @@ Proof.
         (Kleene3.disjunction.truth.specification
           (meets_before &x' &y')
           (meets_before &y' &x')),
-        (disjoin (meets_before.truth.narrowing &r1 &r2 &t1), _)).
+        (disjoin (meets_before.truth.monotonicity &r1 &r2 &t1), _)).
   - ipso
       (modus aequans
         (Kleene3.disjunction.truth.specification
           (meets_before &x' &y')
           (meets_before &y' &x')),
-        (disjoin _, (meets_before.truth.narrowing &r2 &r1 &t2))).
+        (disjoin _, (meets_before.truth.monotonicity &r2 &r1 &t2))).
 Qed.
 
 End truth. (* meets.truth *)
@@ -556,8 +556,8 @@ Qed.
  * [Kleene3.false], it remains so when each interval is replaced by a valid
  * refinement of it.
  *)
-(* meets.falsity.narrowing *)
-Theorem narrowing
+(* meets.falsity.monotonicity *)
+Theorem monotonicity
   : forall {x : Interval} {y : Interval} {x' : Interval} {y' : Interval} .
       Interval.is_valid x' = true ->
       Interval.is_valid y' = true ->
@@ -573,8 +573,8 @@ Proof.
     (modus aequans
       (Kleene3.disjunction.falsity.specification _ _),
       (conjoin
-        (meets_before.falsity.narrowing &v1 &v2 &r1 &r2 &f1),
-        (meets_before.falsity.narrowing &v2 &v1 &r2 &r1 &f2))).
+        (meets_before.falsity.monotonicity &v1 &v2 &r1 &r2 &f1),
+        (meets_before.falsity.monotonicity &v2 &v1 &r2 &r1 &f2))).
 Qed.
 
 End falsity. (* meets.falsity *)
@@ -645,8 +645,8 @@ Qed.
  * [Kleene3.true], it remains so when each interval is replaced by a
  * refinement of it. No validity is assumed.
  *)
-(* overlaps.truth.narrowing *)
-Theorem narrowing
+(* overlaps.truth.monotonicity *)
+Theorem monotonicity
   : forall {x : Interval} {y : Interval} {x' : Interval} {y' : Interval} .
       x [= x' ->
       y [= y' ->
@@ -663,8 +663,8 @@ Proof.
     (modus aequans
       (Kleene3.conjunction.truth.specification _ _),
       (conjoin
-        (Instant.le.truth.narrowing &lower2 &upper1 &t1),
-        (Instant.le.truth.narrowing &lower1 &upper2 &t2))).
+        (Instant.le.truth.monotonicity &lower2 &upper1 &t1),
+        (Instant.le.truth.monotonicity &lower1 &upper2 &t2))).
 Qed.
 
 End truth. (* overlaps.truth *)
@@ -702,8 +702,8 @@ Qed.
  * [Kleene3.false], it remains so when each interval is replaced by a valid
  * refinement of it.
  *)
-(* overlaps.falsity.narrowing *)
-Theorem narrowing
+(* overlaps.falsity.monotonicity *)
+Theorem monotonicity
   : forall {x : Interval} {y : Interval} {x' : Interval} {y' : Interval} .
       Interval.is_valid x' = true ->
       Interval.is_valid y' = true ->
@@ -725,13 +725,13 @@ Proof.
         (Kleene3.conjunction.falsity.specification
           (Instant.le (Interval.lower_end &y') (Interval.upper_end &x'))
           (Instant.le (Interval.lower_end &x') (Interval.upper_end &y'))),
-        (disjoin (Instant.le.falsity.narrowing &vl2 &vu1 &lower2 &upper1 &f1), _)).
+        (disjoin (Instant.le.falsity.monotonicity &vl2 &vu1 &lower2 &upper1 &f1), _)).
   - ipso
       (modus aequans
         (Kleene3.conjunction.falsity.specification
           (Instant.le (Interval.lower_end &y') (Interval.upper_end &x'))
           (Instant.le (Interval.lower_end &x') (Interval.upper_end &y'))),
-        (disjoin _, (Instant.le.falsity.narrowing &vl1 &vu2 &lower1 &upper2 &f2))).
+        (disjoin _, (Instant.le.falsity.monotonicity &vl1 &vu2 &lower1 &upper2 &f2))).
 Qed.
 
 End falsity. (* overlaps.falsity *)
@@ -798,8 +798,8 @@ Qed.
  * is [Kleene3.true], it remains so when each interval is replaced by a
  * refinement of it. No validity is assumed.
  *)
-(* overlaps_before.truth.narrowing *)
-Theorem narrowing
+(* overlaps_before.truth.monotonicity *)
+Theorem monotonicity
   : forall {x : Interval} {y : Interval} {x' : Interval} {y' : Interval} .
       x [= x' ->
       y [= y' ->
@@ -809,14 +809,14 @@ Proof.
   intros x y x' y' r1 r2 t.
   simpl overlaps_before in &t.
   match (modus aequans (Kleene3.conjunction.truth.specification _ _), &t) with | t1 t2 end.
-  let proof shared := overlaps.truth.narrowing &r1 &r2 &t1.
+  let proof shared := overlaps.truth.monotonicity &r1 &r2 &t1.
   simpl Interval.Refines in &r1, &r2.
   match &r1 with | lower1 _ end.
   match &r2 with | lower2 _ end.
   ipso
     (modus aequans
       (Kleene3.conjunction.truth.specification _ _),
-      (conjoin &shared, (Instant.lt.truth.narrowing &lower1 &lower2 &t2))).
+      (conjoin &shared, (Instant.lt.truth.monotonicity &lower1 &lower2 &t2))).
 Qed.
 
 End truth. (* overlaps_before.truth *)
@@ -854,8 +854,8 @@ Qed.
  * is [Kleene3.false], it remains so when each interval is replaced by a
  * valid refinement of it.
  *)
-(* overlaps_before.falsity.narrowing *)
-Theorem narrowing
+(* overlaps_before.falsity.monotonicity *)
+Theorem monotonicity
   : forall {x : Interval} {y : Interval} {x' : Interval} {y' : Interval} .
       Interval.is_valid x' = true ->
       Interval.is_valid y' = true ->
@@ -872,7 +872,7 @@ Proof.
         (Kleene3.conjunction.falsity.specification
           (overlaps &x' &y')
           (Instant.lt (Interval.lower_end &x') (Interval.lower_end &y'))),
-        (disjoin (overlaps.falsity.narrowing &v1 &v2 &r1 &r2 &f1), _)).
+        (disjoin (overlaps.falsity.monotonicity &v1 &v2 &r1 &r2 &f1), _)).
   - match (Interval.validity.ends &x' &v1) with | vl1 _ end.
     match (Interval.validity.ends &y' &v2) with | vl2 _ end.
     simpl Interval.Refines in &r1, &r2.
@@ -883,7 +883,7 @@ Proof.
         (Kleene3.conjunction.falsity.specification
           (overlaps &x' &y')
           (Instant.lt (Interval.lower_end &x') (Interval.lower_end &y'))),
-        (disjoin _, (Instant.lt.falsity.narrowing &vl1 &vl2 &lower1 &lower2 &f2))).
+        (disjoin _, (Instant.lt.falsity.monotonicity &vl1 &vl2 &lower1 &lower2 &f2))).
 Qed.
 
 End falsity. (* overlaps_before.falsity *)
@@ -951,8 +951,8 @@ Qed.
  * is [Kleene3.true], it remains so when each interval is replaced by a
  * refinement of it. No validity is assumed.
  *)
-(* overlaps_after.truth.narrowing *)
-Theorem narrowing
+(* overlaps_after.truth.monotonicity *)
+Theorem monotonicity
   : forall {x : Interval} {y : Interval} {x' : Interval} {y' : Interval} .
       x [= x' ->
       y [= y' ->
@@ -962,14 +962,14 @@ Proof.
   intros x y x' y' r1 r2 t.
   simpl overlaps_after in &t.
   match (modus aequans (Kleene3.conjunction.truth.specification _ _), &t) with | t1 t2 end.
-  let proof shared := overlaps.truth.narrowing &r1 &r2 &t1.
+  let proof shared := overlaps.truth.monotonicity &r1 &r2 &t1.
   simpl Interval.Refines in &r1, &r2.
   match &r1 with | _ upper1 end.
   match &r2 with | _ upper2 end.
   ipso
     (modus aequans
       (Kleene3.conjunction.truth.specification _ _),
-      (conjoin &shared, (Instant.lt.truth.narrowing &upper2 &upper1 &t2))).
+      (conjoin &shared, (Instant.lt.truth.monotonicity &upper2 &upper1 &t2))).
 Qed.
 
 End truth. (* overlaps_after.truth *)
@@ -1007,8 +1007,8 @@ Qed.
  * is [Kleene3.false], it remains so when each interval is replaced by a
  * valid refinement of it.
  *)
-(* overlaps_after.falsity.narrowing *)
-Theorem narrowing
+(* overlaps_after.falsity.monotonicity *)
+Theorem monotonicity
   : forall {x : Interval} {y : Interval} {x' : Interval} {y' : Interval} .
       Interval.is_valid x' = true ->
       Interval.is_valid y' = true ->
@@ -1025,7 +1025,7 @@ Proof.
         (Kleene3.conjunction.falsity.specification
           (overlaps &x' &y')
           (Instant.lt (Interval.upper_end &y') (Interval.upper_end &x'))),
-        (disjoin (overlaps.falsity.narrowing &v1 &v2 &r1 &r2 &f1), _)).
+        (disjoin (overlaps.falsity.monotonicity &v1 &v2 &r1 &r2 &f1), _)).
   - match (Interval.validity.ends &x' &v1) with | _ vu1 end.
     match (Interval.validity.ends &y' &v2) with | _ vu2 end.
     simpl Interval.Refines in &r1, &r2.
@@ -1036,7 +1036,7 @@ Proof.
         (Kleene3.conjunction.falsity.specification
           (overlaps &x' &y')
           (Instant.lt (Interval.upper_end &y') (Interval.upper_end &x'))),
-        (disjoin _, (Instant.lt.falsity.narrowing &vu2 &vu1 &upper2 &upper1 &f2))).
+        (disjoin _, (Instant.lt.falsity.monotonicity &vu2 &vu1 &upper2 &upper1 &f2))).
 Qed.
 
 End falsity. (* overlaps_after.falsity *)
@@ -1103,8 +1103,8 @@ Qed.
  * [Kleene3.true], it remains so when each interval is replaced by a
  * refinement of it. No validity is assumed.
  *)
-(* starts.truth.narrowing *)
-Theorem narrowing
+(* starts.truth.monotonicity *)
+Theorem monotonicity
   : forall {x : Interval} {y : Interval} {x' : Interval} {y' : Interval} .
       x [= x' ->
       y [= y' ->
@@ -1121,8 +1121,8 @@ Proof.
     (modus aequans
       (Kleene3.conjunction.truth.specification _ _),
       (conjoin
-        (Instant.eq.truth.narrowing &lower1 &lower2 &t1),
-        (Instant.le.truth.narrowing &upper1 &upper2 &t2))).
+        (Instant.eq.truth.monotonicity &lower1 &lower2 &t1),
+        (Instant.le.truth.monotonicity &upper1 &upper2 &t2))).
 Qed.
 
 End truth. (* starts.truth *)
@@ -1160,8 +1160,8 @@ Qed.
  * [Kleene3.false], it remains so when each interval is replaced by a valid
  * refinement of it.
  *)
-(* starts.falsity.narrowing *)
-Theorem narrowing
+(* starts.falsity.monotonicity *)
+Theorem monotonicity
   : forall {x : Interval} {y : Interval} {x' : Interval} {y' : Interval} .
       Interval.is_valid x' = true ->
       Interval.is_valid y' = true ->
@@ -1183,13 +1183,13 @@ Proof.
         (Kleene3.conjunction.falsity.specification
           (Instant.eq (Interval.lower_end &x') (Interval.lower_end &y'))
           (Instant.le (Interval.upper_end &x') (Interval.upper_end &y'))),
-        (disjoin (Instant.eq.falsity.narrowing &vl1 &vl2 &lower1 &lower2 &f1), _)).
+        (disjoin (Instant.eq.falsity.monotonicity &vl1 &vl2 &lower1 &lower2 &f1), _)).
   - ipso
       (modus aequans
         (Kleene3.conjunction.falsity.specification
           (Instant.eq (Interval.lower_end &x') (Interval.lower_end &y'))
           (Instant.le (Interval.upper_end &x') (Interval.upper_end &y'))),
-        (disjoin _, (Instant.le.falsity.narrowing &vu1 &vu2 &upper1 &upper2 &f2))).
+        (disjoin _, (Instant.le.falsity.monotonicity &vu1 &vu2 &upper1 &upper2 &f2))).
 Qed.
 
 End falsity. (* starts.falsity *)
@@ -1255,8 +1255,8 @@ Qed.
  * [Kleene3.true], it remains so when each interval is replaced by a
  * refinement of it. No validity is assumed.
  *)
-(* ends.truth.narrowing *)
-Theorem narrowing
+(* ends.truth.monotonicity *)
+Theorem monotonicity
   : forall {x : Interval} {y : Interval} {x' : Interval} {y' : Interval} .
       x [= x' ->
       y [= y' ->
@@ -1273,8 +1273,8 @@ Proof.
     (modus aequans
       (Kleene3.conjunction.truth.specification _ _),
       (conjoin
-        (Instant.le.truth.narrowing &lower2 &lower1 &t1),
-        (Instant.eq.truth.narrowing &upper1 &upper2 &t2))).
+        (Instant.le.truth.monotonicity &lower2 &lower1 &t1),
+        (Instant.eq.truth.monotonicity &upper1 &upper2 &t2))).
 Qed.
 
 End truth. (* ends.truth *)
@@ -1312,8 +1312,8 @@ Qed.
  * [Kleene3.false], it remains so when each interval is replaced by a valid
  * refinement of it.
  *)
-(* ends.falsity.narrowing *)
-Theorem narrowing
+(* ends.falsity.monotonicity *)
+Theorem monotonicity
   : forall {x : Interval} {y : Interval} {x' : Interval} {y' : Interval} .
       Interval.is_valid x' = true ->
       Interval.is_valid y' = true ->
@@ -1335,13 +1335,13 @@ Proof.
         (Kleene3.conjunction.falsity.specification
           (Instant.le (Interval.lower_end &y') (Interval.lower_end &x'))
           (Instant.eq (Interval.upper_end &x') (Interval.upper_end &y'))),
-        (disjoin (Instant.le.falsity.narrowing &vl2 &vl1 &lower2 &lower1 &f1), _)).
+        (disjoin (Instant.le.falsity.monotonicity &vl2 &vl1 &lower2 &lower1 &f1), _)).
   - ipso
       (modus aequans
         (Kleene3.conjunction.falsity.specification
           (Instant.le (Interval.lower_end &y') (Interval.lower_end &x'))
           (Instant.eq (Interval.upper_end &x') (Interval.upper_end &y'))),
-        (disjoin _, (Instant.eq.falsity.narrowing &vu1 &vu2 &upper1 &upper2 &f2))).
+        (disjoin _, (Instant.eq.falsity.monotonicity &vu1 &vu2 &upper1 &upper2 &f2))).
 Qed.
 
 End falsity. (* ends.falsity *)
@@ -1407,8 +1407,8 @@ Qed.
  * [Kleene3.true], it remains so when each interval is replaced by a
  * refinement of it. No validity is assumed.
  *)
-(* includes.truth.narrowing *)
-Theorem narrowing
+(* includes.truth.monotonicity *)
+Theorem monotonicity
   : forall {x : Interval} {y : Interval} {x' : Interval} {y' : Interval} .
       x [= x' ->
       y [= y' ->
@@ -1425,8 +1425,8 @@ Proof.
     (modus aequans
       (Kleene3.conjunction.truth.specification _ _),
       (conjoin
-        (Instant.le.truth.narrowing &lower1 &lower2 &t1),
-        (Instant.le.truth.narrowing &upper2 &upper1 &t2))).
+        (Instant.le.truth.monotonicity &lower1 &lower2 &t1),
+        (Instant.le.truth.monotonicity &upper2 &upper1 &t2))).
 Qed.
 
 End truth. (* includes.truth *)
@@ -1464,8 +1464,8 @@ Qed.
  * [Kleene3.false], it remains so when each interval is replaced by a valid
  * refinement of it.
  *)
-(* includes.falsity.narrowing *)
-Theorem narrowing
+(* includes.falsity.monotonicity *)
+Theorem monotonicity
   : forall {x : Interval} {y : Interval} {x' : Interval} {y' : Interval} .
       Interval.is_valid x' = true ->
       Interval.is_valid y' = true ->
@@ -1487,13 +1487,13 @@ Proof.
         (Kleene3.conjunction.falsity.specification
           (Instant.le (Interval.lower_end &x') (Interval.lower_end &y'))
           (Instant.le (Interval.upper_end &y') (Interval.upper_end &x'))),
-        (disjoin (Instant.le.falsity.narrowing &vl1 &vl2 &lower1 &lower2 &f1), _)).
+        (disjoin (Instant.le.falsity.monotonicity &vl1 &vl2 &lower1 &lower2 &f1), _)).
   - ipso
       (modus aequans
         (Kleene3.conjunction.falsity.specification
           (Instant.le (Interval.lower_end &x') (Interval.lower_end &y'))
           (Instant.le (Interval.upper_end &y') (Interval.upper_end &x'))),
-        (disjoin _, (Instant.le.falsity.narrowing &vu2 &vu1 &upper2 &upper1 &f2))).
+        (disjoin _, (Instant.le.falsity.monotonicity &vu2 &vu1 &upper2 &upper1 &f2))).
 Qed.
 
 End falsity. (* includes.falsity *)
@@ -1565,8 +1565,8 @@ Qed.
  * [properly_includes x y] is [Kleene3.true], it remains so when each
  * interval is replaced by a refinement of it. No validity is assumed.
  *)
-(* properly_includes.truth.narrowing *)
-Theorem narrowing
+(* properly_includes.truth.monotonicity *)
+Theorem monotonicity
   : forall {x : Interval} {y : Interval} {x' : Interval} {y' : Interval} .
       x [= x' ->
       y [= y' ->
@@ -1576,7 +1576,7 @@ Proof.
   intros x y x' y' r1 r2 t.
   simpl properly_includes in &t.
   match (modus aequans (Kleene3.conjunction.truth.specification _ _), &t) with | t1 t2 end.
-  let proof inside := includes.truth.narrowing &r1 &r2 &t1.
+  let proof inside := includes.truth.monotonicity &r1 &r2 &t1.
   simpl Interval.Refines in &r1, &r2.
   match &r1 with | lower1 upper1 end.
   match &r2 with | lower2 upper2 end.
@@ -1592,13 +1592,13 @@ Proof.
           (Kleene3.disjunction.truth.specification
             (Instant.lt (Interval.lower_end &x') (Interval.lower_end &y'))
             (Instant.lt (Interval.upper_end &y') (Interval.upper_end &x'))),
-          (disjoin (Instant.lt.truth.narrowing &lower1 &lower2 &t3), _)).
+          (disjoin (Instant.lt.truth.monotonicity &lower1 &lower2 &t3), _)).
     - ipso
         (modus aequans
           (Kleene3.disjunction.truth.specification
             (Instant.lt (Interval.lower_end &x') (Interval.lower_end &y'))
             (Instant.lt (Interval.upper_end &y') (Interval.upper_end &x'))),
-          (disjoin _, (Instant.lt.truth.narrowing &upper2 &upper1 &t4))).
+          (disjoin _, (Instant.lt.truth.monotonicity &upper2 &upper1 &t4))).
   }
   ipso
     (modus aequans
@@ -1645,8 +1645,8 @@ Qed.
  * [properly_includes x y] is [Kleene3.false], it remains so when each
  * interval is replaced by a valid refinement of it.
  *)
-(* properly_includes.falsity.narrowing *)
-Theorem narrowing
+(* properly_includes.falsity.monotonicity *)
+Theorem monotonicity
   : forall {x : Interval} {y : Interval} {x' : Interval} {y' : Interval} .
       Interval.is_valid x' = true ->
       Interval.is_valid y' = true ->
@@ -1665,7 +1665,7 @@ Proof.
           (Kleene3.or
             (Instant.lt (Interval.lower_end &x') (Interval.lower_end &y'))
             (Instant.lt (Interval.upper_end &y') (Interval.upper_end &x')))),
-        (disjoin (includes.falsity.narrowing &v1 &v2 &r1 &r2 &f1), _)).
+        (disjoin (includes.falsity.monotonicity &v1 &v2 &r1 &r2 &f1), _)).
   - match (Interval.validity.ends &x' &v1) with | vl1 vu1 end.
     match (Interval.validity.ends &y' &v2) with | vl2 vu2 end.
     simpl Interval.Refines in &r1, &r2.
@@ -1676,8 +1676,8 @@ Proof.
       modus aequans
         (Kleene3.disjunction.falsity.specification _ _),
         (conjoin
-          (Instant.lt.falsity.narrowing &vl1 &vl2 &lower1 &lower2 &f3),
-          (Instant.lt.falsity.narrowing &vu2 &vu1 &upper2 &upper1 &f4)).
+          (Instant.lt.falsity.monotonicity &vl1 &vl2 &lower1 &lower2 &f3),
+          (Instant.lt.falsity.monotonicity &vu2 &vu1 &upper2 &upper1 &f4)).
     ipso
       (modus aequans
         (Kleene3.conjunction.falsity.specification

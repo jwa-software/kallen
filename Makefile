@@ -90,10 +90,12 @@ clean:
 opam:
 	$(OPAM_EXEC) dune build opam/kallen.opam
 
-# Installs dune, rocq-core, JW at the commit that opam/kallen.opam.template
-# names, and the ocamlformat that .ocamlformat pins. Not the Rust toolchain:
-# rustup fetches it the first time cargo runs.
+# Adds the opam repository of jwa-software, then installs dune, rocq-core,
+# rocq-jw at the version that dune-project names, and the ocamlformat that
+# .ocamlformat pins. Not the Rust toolchain: rustup fetches it the first time
+# cargo runs.
 deps:
+	opam repository add jwa-software git+https://github.com/jwa-software/opam-repository.git
 	opam install --deps-only --with-dev-setup --yes ./opam/kallen.opam
 
 # The file of the suite is in the crate, so this needs no network.

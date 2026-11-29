@@ -83,7 +83,7 @@ SELECT kallen_overlaps('[@2026-05-02, @2026-05-04]', '[@2026-05-01, @2026-05-10]
 
 ## Requirements
 
-- **`opam`** with an active switch. `make deps` installs Rocq 9.3, the library [JW](https://github.com/jwa-software/JW) at the commit that this repository names, and `ocamlformat`.
+- **`opam`** with an active switch. `make deps` adds the [opam repository of jwa-software](https://github.com/jwa-software/opam-repository) and installs Rocq 9.3, the library [JW](https://github.com/jwa-software/JW) as `rocq-jw` 0.1.0, and `ocamlformat`.
 - **`rustup`**. `rust-toolchain.toml` pins Rust 1.100.
 - **`cargo-pgrx` 0.20.0 and PostgreSQL 18.** Install them with `cargo install --locked cargo-pgrx --version 0.20.0` and `cargo pgrx init --pg18 download`. The extension is tested on PostgreSQL 18.7.
 - **A JDK, 17 or newer,** for `make data` only.
@@ -92,7 +92,7 @@ SELECT kallen_overlaps('[@2026-05-02, @2026-05-04]', '[@2026-05-01, @2026-05-10]
 ## Build and test
 
 ```
-make deps    # install Rocq, JW and ocamlformat into the active opam switch
+make deps    # add the opam repository, install Rocq, rocq-jw and ocamlformat into the active opam switch
 make         # check every proof, build the oracle and the crates
 make test    # run the test of the oracle and the tests of the crates
 make lint    # run clippy on the crates and check the opam file

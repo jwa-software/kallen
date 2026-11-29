@@ -4,5 +4,5 @@
 # The version is pinned on purpose. ocamlformat refuses to run when it
 # disagrees with the installed binary, and a newer version reformats every
 # OCaml file; raise it by decision, not because a switch moved.
-version = 0.29.0
+version = 0.30.0
 profile = janestreet

@@ -4,7 +4,7 @@ SPDX-License-Identifier: MIT
 -->
 
 # KAllen
-Proved, Indexed, Measured: A Kleene-Allen Interval Calculus for Imprecise Clinical Times in PostgreSQL
+Indexed, Proved, Measured: A Kleene-Allen Interval Calculus for Imprecise Clinical Times in PostgreSQL
 
 A clinical record often gives a time only to the day or to the month. Such a time is not one point: "3 May" is some time on that day. A query that treats it as one point returns results that the record does not support.
 
